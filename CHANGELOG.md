@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The DuckDB tests find the downloaded libduckdb when cargo's `build-dir` is outside `target/`. (`scripts/duckdb-runner`)
 - Added tests of the public API, more of OGC's Abstract Test Suite, and the Python, WebAssembly and JavaScript bindings. (`tests/`, `python/tests/`, `wasm/tests/`)
 - Added benchmarks; run them with `cargo bench`. (`benches/cql2.rs`)
+- Added tests against OGC's sample data and expected counts, and tests of the CLI. (`tests/`, `cli/tests/`)
+- Excluded files the crate doesn't need from the published package. (`Cargo.toml`)
 
 ## [0.6.1](https://github.com/developmentseed/cql2-rs/compare/cql2-v0.6.0...cql2-v0.6.1) - 2026-11-02
 

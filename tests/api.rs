@@ -1,6 +1,6 @@
 //! Conversions and helpers of the public API that the other tests do not reach.
 
-use cql2::{DateRange, Error, Expr, Validator};
+use cql2::{DateRange, Error, Expr, ToSqlAst, Validator};
 use geo::BoundingRect;
 use geo_types::Geometry as GeoGeometry;
 use serde_json::{json, Value};
@@ -170,4 +170,79 @@ fn a_date_range_runs_from_the_first_instant_to_the_last() {
         DateRange::try_from(Expr::Float(1.0)),
         Err(Error::ExprToDateRange(_))
     ));
+}
+
+#[test]
+fn a_three_dimensional_bbox_converts_to_its_footprint() {
+    let bbox = Expr::BBox {
+        bbox: [-94.0, 44.0, 0.0, -92.0, 46.0, 10.0]
+            .map(|v| Box::new(Expr::Float(v)))
+            .to_vec(),
+    };
+    let rect = GeoGeometry::try_from(bbox)
+        .unwrap()
+        .bounding_rect()
+        .unwrap();
+    assert_eq!((rect.min().x, rect.min().y), (-94.0, 44.0));
+    assert_eq!((rect.max().x, rect.max().y), (-92.0, 46.0));
+}
+
+#[test]
+fn an_operator_with_the_wrong_number_of_operands_is_an_error() {
+    let reduce: fn(Expr) -> Option<Error> = |expr| expr.reduce(None).err();
+    let to_text: fn(Expr) -> Option<Error> = |expr| expr.to_text().err();
+    let to_sql: fn(Expr) -> Option<Error> = |expr| expr.to_sql().err();
+    for (op, args, method) in [
+        ("not", json!([true, false]), reduce),
+        ("between", json!([1, 2]), reduce),
+        ("between", json!([1, 2]), to_text),
+        ("between", json!([1, 2]), to_sql),
+        ("t_before", json!([{"property": "a"}]), to_sql),
+        ("isNull", json!([1, 2]), to_sql),
+        ("=", json!([1, 2, 3]), to_sql),
+        ("like", json!([1, 2, 3]), to_sql),
+        ("^", json!([1, 2, 3]), to_sql),
+    ] {
+        let expr: Expr = serde_json::from_value(json!({"op": op, "args": args})).unwrap();
+        let error = method(expr);
+        assert!(
+            matches!(error, Some(Error::InvalidNumberOfArguments { .. })),
+            "{op} with {args}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn matching_an_expression_that_is_not_a_predicate_is_an_error() {
+    let expr: Expr = "1 + 1".parse().unwrap();
+    assert!(matches!(expr.matches(None), Err(Error::NonReduced())));
+}
+
+#[test]
+fn a_parenthesized_scalar_is_a_one_item_array_for_array_operators() {
+    let expr: Expr = "A_CONTAINS(tags, ('x'))".parse().unwrap();
+    let json = json!({"op": "a_contains", "args": [{"property": "tags"}, ["x"]]});
+    assert_eq!(expr, serde_json::from_value(json).unwrap());
+}
+
+#[test]
+fn a_leap_second_is_kept_as_written() {
+    // `jiff` has no leap seconds and would round it down, which moves the instant.
+    let text = "TIMESTAMP('2016-12-31T23:59:60Z')";
+    assert_eq!(text.parse::<Expr>().unwrap().to_text().unwrap(), text);
+}
+
+#[test]
+fn distinct_date_ranges_that_share_an_instant_are_not_ordered() {
+    let range = |text: &str| DateRange::try_from(text.parse::<Expr>().unwrap()).unwrap();
+    let first = range("INTERVAL('2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z')");
+    let longer = range("INTERVAL('2020-01-01T00:00:00Z', '2020-01-03T00:00:00Z')");
+    let next = range("INTERVAL('2020-01-02T00:00:00Z', '2020-01-03T00:00:00Z')");
+    let later = range("INTERVAL('2020-01-03T00:00:00Z', '2020-01-04T00:00:00Z')");
+    // Both ends belong to an interval, so ranges that share an instant overlap.
+    assert_eq!(first.partial_cmp(&longer), None);
+    assert_eq!(first.partial_cmp(&next), None);
+    assert_eq!(next.partial_cmp(&first), None);
+    assert!(first < later);
+    assert!(later > first);
 }

@@ -1017,3 +1017,15 @@ fn in_called_as_a_function_takes_a_list() {
     );
     assert!(cql2::parse_text("in()").is_err());
 }
+
+/// A quote in a cql2-text string can be written twice (`escapeQuote` in the standard's BNF).
+#[test]
+fn a_doubled_quote_in_a_text_string_is_one_quote() {
+    let text: Expr = "name = 'O''Brien'".parse().unwrap();
+    let json: Expr = serde_json::from_value(serde_json::json!(
+        {"op": "=", "args": [{"property": "name"}, "O'Brien"]}
+    ))
+    .unwrap();
+    assert_eq!(text, json);
+    assert_eq!(text.to_text().unwrap().parse::<Expr>().unwrap(), json);
+}

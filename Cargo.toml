@@ -20,6 +20,16 @@ readme = "README.md"
 repository = { workspace = true }
 license = { workspace = true }
 keywords = ["cql2"]
+exclude = [
+    "/.github/",
+    "/docs/",
+    "/tests/ogc-data/",
+    "/tests/ogc_test_data.rs",
+    "/cql2.pyi",
+    "/mkdocs.yml",
+    "/pyproject.toml",
+    "/uv.lock",
+]
 
 [dependencies]
 geo = "0.34.0"

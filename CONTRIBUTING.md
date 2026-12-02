@@ -25,7 +25,8 @@ the first run needs network access.
 | Suite | How |
 |---|---|
 | Rust, every crate | `cargo test --workspace` |
-| DuckDB | part of `cargo test`: `operators_duckdb` and `sql_precedence` |
+| DuckDB | part of `cargo test`: `operators_duckdb`, `sql_precedence` and `ogc_test_data` |
+| Coverage | `cargo llvm-cov -p cql2`, with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) installed |
 | Longer property tests | `PROPTEST_CASES=100000 cargo test --release --test proptest_roundtrip` |
 | Golden files | see `tests/README.md` |
 | Python | `uv run maturin develop --uv && uv run pytest` |

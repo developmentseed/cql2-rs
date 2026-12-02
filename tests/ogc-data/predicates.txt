@@ -1,0 +1,400 @@
+# The test-data tables of OGC 21-065r2 Annex A, copied row by row: each "Predicates and expected
+# results" table, and the basic-cql2 "Combinations of predicates and expected results".
+#
+# Copyright (c) Open Geospatial Consortium. Reproduced under the OGC document licence, which
+# permits copying and modification provided copyright notices are retained and modifications are
+# marked. See https://www.ogc.org/about-ogc/legal-notices-term-and-conditions/
+#
+# MODIFICATIONS, not approved or adopted by OGC: the tables are written as text, one row per line,
+# and AsciiDoc escaping is removed. Predicates and expected values are otherwise unedited. A row that
+# does not get OGC's count has a note added by this project at its end, " # <engine>: <cause>", where
+# <engine> is evaluator, DuckDB or both.
+#
+# A table starts with "== <test id> (<table caption>)" and a header line naming its columns.
+# Cells are separated by " | ".
+#
+# https://docs.ogc.org/is/21-065r2/21-065r2.html
+
+== /conf/basic-cql2/test-data (Table 7. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_admin_0_countries | NAME='Luxembourg' | 1
+ne_110m_admin_0_countries | NAME>='Luxembourg' | 84
+ne_110m_admin_0_countries | NAME>'Luxembourg' | 83
+ne_110m_admin_0_countries | NAME<='Luxembourg' | 94
+ne_110m_admin_0_countries | NAME<'Luxembourg' | 93
+ne_110m_admin_0_countries | NAME<>'Luxembourg' | 176
+ne_110m_admin_0_countries | POP_EST=37589262 | 1
+ne_110m_admin_0_countries | POP_EST>=37589262 | 39
+ne_110m_admin_0_countries | POP_EST>37589262 | 38
+ne_110m_admin_0_countries | POP_EST<=37589262 | 139
+ne_110m_admin_0_countries | POP_EST<37589262 | 138
+ne_110m_admin_0_countries | POP_EST<>37589262 | 176
+ne_110m_populated_places_simple | name IS NOT NULL | 243
+ne_110m_populated_places_simple | name IS NULL | 0
+ne_110m_populated_places_simple | name='København' | 1
+ne_110m_populated_places_simple | name>='København' | 137
+ne_110m_populated_places_simple | name>'København' | 136
+ne_110m_populated_places_simple | name<='København' | 107
+ne_110m_populated_places_simple | name<'København' | 106
+ne_110m_populated_places_simple | name<>'København' | 242
+ne_110m_populated_places_simple | pop_other IS NOT NULL | 243
+ne_110m_populated_places_simple | pop_other IS NULL | 0
+ne_110m_populated_places_simple | pop_other=1038288 | 1
+ne_110m_populated_places_simple | pop_other>=1038288 | 123
+ne_110m_populated_places_simple | pop_other>1038288 | 122
+ne_110m_populated_places_simple | pop_other<=1038288 | 121
+ne_110m_populated_places_simple | pop_other<1038288 | 120
+ne_110m_populated_places_simple | pop_other<>1038288 | 242
+ne_110m_populated_places_simple | "date" IS NOT NULL | 3
+ne_110m_populated_places_simple | "date" IS NULL | 240
+ne_110m_populated_places_simple | "date"=DATE('2022-04-16') | 1
+ne_110m_populated_places_simple | "date">=DATE('2022-04-16') | 2
+ne_110m_populated_places_simple | "date">DATE('2022-04-16') | 1
+ne_110m_populated_places_simple | "date"<=DATE('2022-04-16') | 2
+ne_110m_populated_places_simple | "date"<DATE('2022-04-16') | 1
+ne_110m_populated_places_simple | "date"<>DATE('2022-04-16') | 2
+ne_110m_populated_places_simple | start IS NOT NULL | 3
+ne_110m_populated_places_simple | start IS NULL | 240
+ne_110m_populated_places_simple | start=TIMESTAMP('2022-04-16T10:13:19Z') | 1
+ne_110m_populated_places_simple | start<=TIMESTAMP('2022-04-16T10:13:19Z') | 2
+ne_110m_populated_places_simple | start<TIMESTAMP('2022-04-16T10:13:19Z') | 1
+ne_110m_populated_places_simple | start>=TIMESTAMP('2022-04-16T10:13:19Z') | 2
+ne_110m_populated_places_simple | start>TIMESTAMP('2022-04-16T10:13:19Z') | 1
+ne_110m_populated_places_simple | start<>TIMESTAMP('2022-04-16T10:13:19Z') | 2
+ne_110m_populated_places_simple | boolean IS NOT NULL | 3
+ne_110m_populated_places_simple | boolean IS NULL | 240
+ne_110m_populated_places_simple | boolean=true | 2
+ne_110m_populated_places_simple | boolean=false | 1
+
+== /conf/basic-cql2/logical (Table 8. Combinations of predicates and expected results)
+p1 | p2 | p3 | p4 | Expected number of items
+pop_other<>1038288 | name<>'København' | pop_other IS NULL | name<'København' | 1
+pop_other<>1038288 | name>'København' | name<='København' | boolean=true | 107
+start IS NULL | pop_other IS NOT NULL | pop_other IS NOT NULL | pop_other>1038288 | 124
+pop_other<1038288 | pop_other>1038288 | pop_other IS NULL | start<TIMESTAMP('2022-04-16T10:13:19Z') | 121
+start=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other<1038288 | start=TIMESTAMP('2022-04-16T10:13:19Z') | name<>'København' | 2
+start<=TIMESTAMP('2022-04-16T10:13:19Z') | name<>'København' | boolean=true | name<'København' | 2
+pop_other=1038288 | start IS NULL | start<>TIMESTAMP('2022-04-16T10:13:19Z') | boolean IS NOT NULL | 242
+start IS NULL | pop_other>1038288 | start IS NOT NULL | name>'København' | 122
+pop_other<1038288 | name<>'København' | name='København' | start<TIMESTAMP('2022-04-16T10:13:19Z') | 2
+start>=TIMESTAMP('2022-04-16T10:13:19Z') | name IS NOT NULL | start IS NULL | pop_other<1038288 | 120
+name>='København' | start IS NOT NULL | boolean=true | start>=TIMESTAMP('2022-04-16T10:13:19Z') | 137
+start IS NOT NULL | name>='København' | start IS NOT NULL | name IS NOT NULL | 3
+name IS NULL | name<'København' | pop_other IS NOT NULL | boolean IS NOT NULL | 243
+start>=TIMESTAMP('2022-04-16T10:13:19Z') | name>'København' | pop_other=1038288 | name<'København' | 3
+start<TIMESTAMP('2022-04-16T10:13:19Z') | name<='København' | boolean IS NULL | name>'København' | 138
+pop_other IS NOT NULL | start IS NULL | pop_other>=1038288 | name>'København' | 62
+name='København' | start=TIMESTAMP('2022-04-16T10:13:19Z') | boolean=true | pop_other IS NULL | 243
+name>'København' | pop_other<1038288 | pop_other>1038288 | name<='København' | 122
+pop_other<>1038288 | name='København' | name<='København' | start>TIMESTAMP('2022-04-16T10:13:19Z') | 243
+start<TIMESTAMP('2022-04-16T10:13:19Z') | start>=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other=1038288 | start IS NULL | 3
+name<>'København' | boolean=true | start=TIMESTAMP('2022-04-16T10:13:19Z') | start IS NULL | 2
+name IS NULL | start<>TIMESTAMP('2022-04-16T10:13:19Z') | start<TIMESTAMP('2022-04-16T10:13:19Z') | name IS NULL | 243
+start<>TIMESTAMP('2022-04-16T10:13:19Z') | name>'København' | start<=TIMESTAMP('2022-04-16T10:13:19Z') | name IS NOT NULL | 3
+name<>'København' | pop_other<>1038288 | pop_other<1038288 | start>=TIMESTAMP('2022-04-16T10:13:19Z') | 2
+boolean IS NULL | pop_other>1038288 | boolean IS NOT NULL | pop_other IS NULL | 122
+pop_other=1038288 | start IS NULL | start>TIMESTAMP('2022-04-16T10:13:19Z') | pop_other IS NOT NULL | 2
+pop_other<>1038288 | start IS NULL | pop_other>1038288 | boolean=true | 2
+start>TIMESTAMP('2022-04-16T10:13:19Z') | pop_other<1038288 | name<='København' | pop_other=1038288 | 2
+start>=TIMESTAMP('2022-04-16T10:13:19Z') | start<=TIMESTAMP('2022-04-16T10:13:19Z') | name<='København' | name<>'København' | 107
+boolean=true | name IS NOT NULL | boolean IS NULL | pop_other=1038288 | 1
+start=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other=1038288 | pop_other<1038288 | name<>'København' | 122
+pop_other<>1038288 | start<=TIMESTAMP('2022-04-16T10:13:19Z') | start IS NOT NULL | start=TIMESTAMP('2022-04-16T10:13:19Z') | 3
+name<>'København' | pop_other<>1038288 | pop_other IS NOT NULL | name IS NOT NULL | 243
+name='København' | pop_other<1038288 | start IS NOT NULL | pop_other<>1038288 | 3
+name<'København' | start<>TIMESTAMP('2022-04-16T10:13:19Z') | start>TIMESTAMP('2022-04-16T10:13:19Z') | start=TIMESTAMP('2022-04-16T10:13:19Z') | 2
+boolean=true | pop_other<1038288 | name IS NOT NULL | start<=TIMESTAMP('2022-04-16T10:13:19Z') | 3
+pop_other<=1038288 | name<'København' | pop_other<1038288 | pop_other<1038288 | 243
+pop_other IS NULL | name<='København' | name='København' | start>TIMESTAMP('2022-04-16T10:13:19Z') | 2
+pop_other<1038288 | name<>'København' | pop_other<>1038288 | name<>'København' | 243
+start<=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other IS NULL | start<TIMESTAMP('2022-04-16T10:13:19Z') | name IS NOT NULL | 2
+start<>TIMESTAMP('2022-04-16T10:13:19Z') | name='København' | boolean IS NULL | pop_other<>1038288 | 241
+boolean=true | pop_other<=1038288 | name<>'København' | pop_other IS NULL | 2
+name IS NOT NULL | pop_other<=1038288 | start IS NOT NULL | boolean IS NOT NULL | 124
+pop_other<=1038288 | pop_other<1038288 | start>TIMESTAMP('2022-04-16T10:13:19Z') | pop_other>1038288 | 1
+start IS NOT NULL | boolean IS NOT NULL | name>='København' | pop_other IS NOT NULL | 137
+start<>TIMESTAMP('2022-04-16T10:13:19Z') | start IS NOT NULL | pop_other>1038288 | pop_other<1038288 | 1
+pop_other<=1038288 | name<='København' | boolean IS NULL | start IS NOT NULL | 198
+name>='København' | name>='København' | name<='København' | name>='København' | 107
+boolean=true | start<TIMESTAMP('2022-04-16T10:13:19Z') | boolean IS NOT NULL | name<'København' | 2
+start>TIMESTAMP('2022-04-16T10:13:19Z') | start>=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other IS NULL | pop_other<=1038288 | 1
+pop_other<1038288 | name='København' | start>=TIMESTAMP('2022-04-16T10:13:19Z') | name<'København' | 181
+pop_other<1038288 | pop_other<=1038288 | pop_other IS NULL | start IS NOT NULL | 121
+name>='København' | pop_other>=1038288 | boolean=true | name IS NOT NULL | 79
+boolean IS NULL | name<>'København' | boolean IS NULL | pop_other IS NOT NULL | 240
+pop_other<1038288 | start>=TIMESTAMP('2022-04-16T10:13:19Z') | name>'København' | pop_other<=1038288 | 199
+name<='København' | start>TIMESTAMP('2022-04-16T10:13:19Z') | name<'København' | boolean IS NULL | 106
+pop_other IS NOT NULL | name<>'København' | pop_other<1038288 | pop_other<=1038288 | 121
+name>='København' | start IS NOT NULL | name>='København' | name IS NOT NULL | 137
+pop_other<1038288 | start<TIMESTAMP('2022-04-16T10:13:19Z') | name IS NULL | pop_other>=1038288 | 1
+pop_other>=1038288 | name>'København' | boolean IS NOT NULL | start IS NOT NULL | 184
+start IS NOT NULL | name<>'København' | name<='København' | name IS NULL | 241
+name>='København' | pop_other<>1038288 | start=TIMESTAMP('2022-04-16T10:13:19Z') | name<>'København' | 2
+boolean IS NOT NULL | pop_other<=1038288 | pop_other=1038288 | start=TIMESTAMP('2022-04-16T10:13:19Z') | 1
+name IS NOT NULL | start IS NOT NULL | start IS NOT NULL | name>='København' | 241
+pop_other=1038288 | pop_other IS NOT NULL | start IS NOT NULL | name<>'København' | 2
+start=TIMESTAMP('2022-04-16T10:13:19Z') | start IS NULL | pop_other>1038288 | pop_other<=1038288 | 1
+name IS NULL | start IS NOT NULL | start=TIMESTAMP('2022-04-16T10:13:19Z') | name IS NOT NULL | 1
+boolean IS NOT NULL | name='København' | boolean IS NOT NULL | name IS NOT NULL | 3
+pop_other<>1038288 | pop_other<>1038288 | pop_other=1038288 | pop_other<=1038288 | 1
+pop_other IS NULL | start<>TIMESTAMP('2022-04-16T10:13:19Z') | start>TIMESTAMP('2022-04-16T10:13:19Z') | boolean IS NOT NULL | 241
+start<TIMESTAMP('2022-04-16T10:13:19Z') | boolean IS NULL | start>TIMESTAMP('2022-04-16T10:13:19Z') | name<'København' | 2
+pop_other>1038288 | pop_other<>1038288 | start<>TIMESTAMP('2022-04-16T10:13:19Z') | name<>'København' | 2
+start>=TIMESTAMP('2022-04-16T10:13:19Z') | start=TIMESTAMP('2022-04-16T10:13:19Z') | pop_other=1038288 | name IS NOT NULL | 2
+pop_other<=1038288 | start IS NOT NULL | start<=TIMESTAMP('2022-04-16T10:13:19Z') | boolean IS NOT NULL | 242
+boolean=true | start>TIMESTAMP('2022-04-16T10:13:19Z') | pop_other<1038288 | pop_other<>1038288 | 122
+pop_other>=1038288 | pop_other>1038288 | boolean IS NULL | pop_other=1038288 | 121
+name<'København' | pop_other>1038288 | start=TIMESTAMP('2022-04-16T10:13:19Z') | boolean=true | 44
+
+== /conf/advanced-comparison-operators/test-data (Table 9. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_populated_places_simple | name LIKE 'B_r%' | 3
+ne_110m_populated_places_simple | name NOT LIKE 'B_r%' | 240
+ne_110m_populated_places_simple | pop_other between 1000000 and 3000000 | 75
+ne_110m_populated_places_simple | pop_other not between 1000000 and 3000000 | 168
+ne_110m_populated_places_simple | name IN ('Kiev','kobenhavn','Berlin','athens','foo') | 2
+ne_110m_populated_places_simple | name NOT IN ('Kiev','kobenhavn','Berlin','athens','foo') | 241
+ne_110m_populated_places_simple | pop_other in (1038288,1611692,3013258,3013257,3013259) | 3
+ne_110m_populated_places_simple | pop_other not in (1038288,1611692,3013258,3013257,3013259) | 240
+ne_110m_populated_places_simple | "date" in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 2 # evaluator: IN compares cql2-text, so a string never equals a DATE
+ne_110m_populated_places_simple | "date" not in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 1 # evaluator: IN compares cql2-text, so a string never equals a DATE
+ne_110m_populated_places_simple | start in (TIMESTAMP('2022-04-16T10:13:19Z')) | 1 # evaluator: IN compares cql2-text, so a string never equals a TIMESTAMP
+ne_110m_populated_places_simple | start not in (TIMESTAMP('2022-04-16T10:13:19Z')) | 2 # evaluator: IN compares cql2-text, so a string never equals a TIMESTAMP
+ne_110m_populated_places_simple | boolean in (true) | 2
+ne_110m_populated_places_simple | boolean not in (false) | 2
+
+== /conf/case-insensitive-comparison/test-data (Table 10. Predicates and expected results)
+Dependency | Data Source | Predicate | Expected number of items
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('KIEV') | 1
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('kiev') | 1
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('Kiev') | 1
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('København') | 1
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('københavn') | 1
+n/a | ne_110m_populated_places_simple | CASEI(name)=casei('KØBENHAVN') | 1
+Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('B_r%') | 3
+Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('b_r%') | 3
+Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('B_R%') | 3
+Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) IN (casei('Kiev'), casei('kobenhavn'), casei('Berlin'), casei('athens'), casei('foo')) | 3 # evaluator: the expressions in the IN list are not evaluated
+
+== /conf/accent-insensitive-comparison/test-data (Table 11. Predicates and expected results)
+Dependency | Data Source | Predicate | Expected number of items
+n/a | ne_110m_populated_places_simple | ACCENTI(name)=accenti('Chișinău') | 1
+n/a | ne_110m_populated_places_simple | ACCENTI(name)=accenti('Chisinau') | 1
+n/a | ne_110m_populated_places_simple | ACCENTI(name)=accenti('Kiev') | 1
+Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('chișinău')) | 1
+Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('chisinau')) | 1
+Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('CHISINAU')) | 1
+Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('CHIȘINĂU')) | 1
+Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(name) LIKE accenti('Ch%') | 2 # both: the data gives 3, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('Chiș%')) | 2 # both: the data gives 1, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('cHis%')) | 2 # both: the data gives 1, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) IN (accenti(casei('Kiev')), accenti(casei('chișinău')), accenti(casei('Berlin')), accenti(casei('athens')), accenti(casei('foo'))) | 4 # evaluator: the expressions in the IN list are not evaluated
+
+== /conf/basic-spatial-functions/test-data (Table 12. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) | 8
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(150,-90,-150,90)) | 10 # both: a BBOX that crosses the antimeridian is not split there
+ne_110m_admin_0_countries | S_INTERSECTS(geom,POINT(7.02 49.92)) | 1
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) and S_INTERSECTS(geom,BBOX(5,50,10,60)) | 3
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) and not S_INTERSECTS(geom,BBOX(5,50,10,60)) | 5
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) or S_INTERSECTS(geom,BBOX(-90,40,-60,50)) | 10
+ne_110m_populated_places_simple | S_INTERSECTS(geom,BBOX(0,40,10,50)) | 7
+ne_110m_rivers_lake_centerlines | S_INTERSECTS(geom,BBOX(-180,-90,0,90)) | 4
+
+== /conf/basic-spatial-functions-plus/test-data (Table 13. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_admin_0_countries | S_INTERSECTS(geom,LINESTRING(-180 -45, 0 -45)) | 2
+ne_110m_admin_0_countries | S_INTERSECTS(geom,MULTILINESTRING((-180 -45, 0 -45), (0 45, 180 45))) | 14
+ne_110m_admin_0_countries | S_INTERSECTS(geom,POLYGON((-180 -90, -90 -90, -90 90, -180 90, -180 -90), (-120 -50, -100 -50, -100 -40, -120 -40, -120 -50))) | 8
+ne_110m_admin_0_countries | S_INTERSECTS(geom,MULTIPOLYGON(((-180 -90, -90 -90, -90 90, -180 90, -180 -90), (-120 -50, -100 -50, -100 -40, -120 -40, -120 -50)),((0 0, 10 0, 10 10, 0 10, 0 0)))) | 15
+ne_110m_admin_0_countries | S_INTERSECTS(geom,GEOMETRYCOLLECTION(POINT(7.02 49.92), POLYGON((0 0, 10 0, 10 10, 0 10, 0 0)))) | 8
+ne_110m_admin_0_countries | S_INTERSECTS(geom,POLYGON((-180 -90, -90 -90, -90 90, -180 90, -180 -90), (-120 -50, -100 -50, -100 -40, -120 -40, -120 -50))) or S_INTERSECTS(geom,POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))) | 15
+ne_110m_admin_0_countries | S_INTERSECTS(geom,POLYGON((-180 -90, -90 -90, -90 90, -180 90, -180 -90), (-120 -50, -100 -50, -100 -40, -120 -40, -120 -50))) and not S_INTERSECTS(geom,POLYGON((-130 0, 0 0, 0 50, -130 50, -130 0))) | 3
+
+== /conf/spatial-functions/test-data (Table 14. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_admin_0_countries | S_INTERSECTS(geom,POLYGON((0 40,10 40,10 50,0 50,0 40))) | 8
+ne_110m_admin_0_countries | S_INTERSECTS(geom,LINESTRING(0 40,10 50)) | 4
+ne_110m_populated_places_simple | S_INTERSECTS(geom,POLYGON((0 40,10 40,10 50,0 50,0 40))) | 7
+ne_110m_rivers_lake_centerlines | S_INTERSECTS(geom,LINESTRING(-60 -90,-60 90)) | 2
+ne_110m_admin_0_countries | S_DISJOINT(geom,BBOX(0,40,10,50)) | 169
+ne_110m_admin_0_countries | S_DISJOINT(geom,POLYGON((0 40,10 40,10 50,0 50,0 40))) | 169
+ne_110m_admin_0_countries | S_DISJOINT(geom,LINESTRING(0 40,10 50)) | 173
+ne_110m_admin_0_countries | S_DISJOINT(geom,POINT(7.02 49.92)) | 176
+ne_110m_populated_places_simple | S_DISJOINT(geom,BBOX(0,40,10,50)) | 236
+ne_110m_populated_places_simple | S_DISJOINT(geom,POLYGON((0 40,10 40,10 50,0 50,0 40))) | 236
+ne_110m_rivers_lake_centerlines | S_DISJOINT(geom,BBOX(-180,-90,0,90)) | 9
+ne_110m_rivers_lake_centerlines | S_DISJOINT(geom,LINESTRING(-60 -90,-60 90)) | 11
+ne_110m_populated_places_simple | S_EQUALS(geom,POINT(6.1300028 49.6116604)) | 1
+ne_110m_admin_0_countries | S_TOUCHES(geom,POLYGON((6.043073357781111 50.128051662794235,6.242751092156993 49.90222565367873,6.186320428094177 49.463802802114515,5.897759230176348 49.44266714130711,5.674051954784829 49.529483547557504,5.782417433300907 50.09032786722122,6.043073357781111 50.128051662794235))) | 3
+ne_110m_admin_0_countries | S_TOUCHES(geom,POINT(6.043073357781111 50.128051662794235)) | 3
+ne_110m_admin_0_countries | S_TOUCHES(geom,POINT(6.242751092156993 49.90222565367873)) | 2
+ne_110m_admin_0_countries | S_TOUCHES(geom,LINESTRING(6.043073357781111 50.128051662794235,6.242751092156993 49.90222565367873)) | 3
+ne_110m_rivers_lake_centerlines | S_CROSSES(geom,BBOX(0,40,10,50)) | 1
+ne_110m_rivers_lake_centerlines | S_CROSSES(geom,LINESTRING(-60 -90,-60 90)) | 2
+ne_110m_admin_0_countries | S_WITHIN(geom,BBOX(-180,-90,0,90)) | 44
+ne_110m_populated_places_simple | S_WITHIN(geom,BBOX(-180,-90,0,90)) | 74
+ne_110m_rivers_lake_centerlines | S_WITHIN(geom,BBOX(-180,-90,0,90)) | 4
+ne_110m_admin_0_countries | S_CONTAINS(geom,BBOX(7,50,8,51)) | 1
+ne_110m_admin_0_countries | S_CONTAINS(geom,LINESTRING(7 50,8 51)) | 1
+ne_110m_admin_0_countries | S_CONTAINS(geom,POINT(7.02 49.92)) | 1
+ne_110m_admin_0_countries | S_OVERLAPS(geom,BBOX(-180,-90,0,90)) | 11
+
+== /conf/temporal-functions/test-data (Table 15. Predicates and expected results)
+Data Source | Predicate | Expected number of items
+ne_110m_populated_places_simple | t_after("date",date('2022-04-16')) | 1
+ne_110m_populated_places_simple | t_before("date",date('2022-04-16')) | 1
+ne_110m_populated_places_simple | t_disjoint("date",date('2022-04-16')) | 2
+ne_110m_populated_places_simple | t_equals("date",date('2022-04-16')) | 1 # DuckDB: the property must equal both the start and the end of the day
+ne_110m_populated_places_simple | t_intersects("date",date('2022-04-16')) | 1
+ne_110m_populated_places_simple | t_after("date",interval('2022-01-01','2022-12-31')) | 1
+ne_110m_populated_places_simple | t_before("date",interval('2022-01-01','2022-12-31')) | 1
+ne_110m_populated_places_simple | t_disjoint("date",interval('2022-01-01','2022-12-31')) | 2
+ne_110m_populated_places_simple | t_equals("date",interval('2022-01-01','2022-12-31')) | 0
+ne_110m_populated_places_simple | t_equals("date",interval('2022-04-16','2022-04-16')) | 1
+ne_110m_populated_places_simple | t_intersects("date",interval('2022-01-01','2022-12-31')) | 1
+ne_110m_populated_places_simple | t_after(start,timestamp('2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | t_before(start,timestamp('2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | t_disjoint(start,timestamp('2022-04-16T10:13:19Z')) | 2
+ne_110m_populated_places_simple | t_equals(start,timestamp('2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | t_intersects(start,timestamp('2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | t_after(start,interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 0
+ne_110m_populated_places_simple | t_before(start,interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 1
+ne_110m_populated_places_simple | t_disjoint(start,interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 1
+ne_110m_populated_places_simple | t_equals(start,interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 0
+ne_110m_populated_places_simple | t_intersects(start,interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 2
+ne_110m_populated_places_simple | t_after(interval(start,end),interval('..','2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | t_before(interval(start,end),interval('2023-01-01T00:00:00Z','..')) | 2
+ne_110m_populated_places_simple | t_disjoint(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:09Z')) | 1
+ne_110m_populated_places_simple | t_equals(interval(start,end),interval('2021-04-16T10:15:59Z','2022-04-16T10:16:06Z')) | 1
+ne_110m_populated_places_simple | t_intersects(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:09Z')) | 2
+ne_110m_populated_places_simple | T_CONTAINS(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 1
+ne_110m_populated_places_simple | T_DURING(interval(start,end),interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z')) | 1
+ne_110m_populated_places_simple | T_FINISHES(interval(start,end),interval('2020-04-16T10:13:19Z','2022-04-16T10:16:06Z')) | 1
+ne_110m_populated_places_simple | T_FINISHEDBY(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:16:06Z')) | 1
+ne_110m_populated_places_simple | T_MEETS(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 0
+ne_110m_populated_places_simple | T_METBY(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 1
+ne_110m_populated_places_simple | T_OVERLAPPEDBY(interval(start,end),interval('2020-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 2
+ne_110m_populated_places_simple | T_OVERLAPS(interval(start,end),interval('2022-04-16T10:13:19Z','2023-04-16T10:15:10Z')) | 1
+ne_110m_populated_places_simple | T_STARTEDBY(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 1
+ne_110m_populated_places_simple | T_STARTS(interval(start,end),interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z')) | 0
+
+== /conf/property-property/test-data (Table 16. Predicates and expected results)
+Dependency | Data Source | Predicate | Expected number of items
+n/a | ne_110m_populated_places_simple | 'København'=name | 1
+n/a | ne_110m_populated_places_simple | 'København'<=name | 137
+n/a | ne_110m_populated_places_simple | 'København'<name | 136
+n/a | ne_110m_populated_places_simple | 'København'>=name | 107
+n/a | ne_110m_populated_places_simple | 'København'>name | 106
+n/a | ne_110m_populated_places_simple | 'København'<>name | 242
+n/a | ne_110m_populated_places_simple | name=nameascii | 230
+n/a | ne_110m_populated_places_simple | name>=nameascii | 243
+n/a | ne_110m_populated_places_simple | name>nameascii | 13
+n/a | ne_110m_populated_places_simple | name<=nameascii | 230
+n/a | ne_110m_populated_places_simple | name<nameascii | 0
+n/a | ne_110m_populated_places_simple | name<>nameascii | 13
+n/a | ne_110m_populated_places_simple | 1038288=pop_other | 1
+n/a | ne_110m_populated_places_simple | 1038288<=pop_other | 123
+n/a | ne_110m_populated_places_simple | 1038288<pop_other | 122
+n/a | ne_110m_populated_places_simple | 1038288>=pop_other | 121
+n/a | ne_110m_populated_places_simple | 1038288>pop_other | 120
+n/a | ne_110m_populated_places_simple | 1038288<>pop_other | 242
+n/a | ne_110m_populated_places_simple | pop_min=pop_max | 27
+n/a | ne_110m_populated_places_simple | pop_min<=pop_max | 243
+n/a | ne_110m_populated_places_simple | pop_min<pop_max | 216
+n/a | ne_110m_populated_places_simple | pop_min>=pop_max | 27
+n/a | ne_110m_populated_places_simple | pop_min>pop_max | 0
+n/a | ne_110m_populated_places_simple | pop_min<>pop_max | 216
+n/a | ne_110m_populated_places_simple | start=end | 0
+n/a | ne_110m_populated_places_simple | start<=end | 3
+n/a | ne_110m_populated_places_simple | start<end | 3
+n/a | ne_110m_populated_places_simple | start>=end | 0
+n/a | ne_110m_populated_places_simple | start>end | 0
+n/a | ne_110m_populated_places_simple | start<>end | 3
+Advanced Comparison Operators | ne_110m_populated_places_simple | 'København' LIKE 'K_benhavn' | 243
+Advanced Comparison Operators | ne_110m_populated_places_simple | 'København' NOT LIKE 'K_benhavn' | 0
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other between pop_min and pop_max | 94
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not between pop_min and pop_max | 149
+Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(BBOX(0,40,10,50),geom) | 8
+Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(BBOX(150,-90,-150,90),geom) | 10 # both: a BBOX that crosses the antimeridian is not split there
+Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(POINT(7.02 49.92),geom) | 1
+Basic Spatial Functions | ne_110m_populated_places_simple | S_INTERSECTS(BBOX(0,40,10,50),geom) | 7
+Basic Spatial Functions | ne_110m_rivers_lake_centerlines | S_INTERSECTS(BBOX(-180,-90,0,90),geom) | 4
+Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(POLYGON((0 40,10 40,10 50,0 50,0 40)),geom) | 8
+Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(LINESTRING(0 40,10 50),geom) | 4
+Spatial Functions | ne_110m_populated_places_simple | S_INTERSECTS(POLYGON((0 40,10 40,10 50,0 50,0 40)),geom) | 7
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_INTERSECTS(LINESTRING(-60 -90,-60 90),geom) | 2
+Spatial Functions | ne_110m_admin_0_countries | S_DISJOINT(BBOX(0,40,10,50),geom) | 169
+Spatial Functions | ne_110m_admin_0_countries | S_DISJOINT(POLYGON((0 40,10 40,10 50,0 50,0 40)),geom) | 169
+Spatial Functions | ne_110m_admin_0_countries | S_DISJOINT(LINESTRING(0 40,10 50),geom) | 173
+Spatial Functions | ne_110m_admin_0_countries | S_DISJOINT(POINT(7.02 49.92),geom) | 176
+Spatial Functions | ne_110m_populated_places_simple | S_DISJOINT(BBOX(0,40,10,50),geom) | 236
+Spatial Functions | ne_110m_populated_places_simple | S_DISJOINT(POLYGON((0 40,10 40,10 50,0 50,0 40)),geom) | 236
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_DISJOINT(BBOX(-180,-90,0,90),geom) | 9
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_DISJOINT(LINESTRING(-60 -90,-60 90),geom) | 11
+Spatial Functions | ne_110m_populated_places_simple | S_EQUALS(POINT(6.1300028 49.6116604),geom) | 1
+Spatial Functions | ne_110m_admin_0_countries | S_TOUCHES(POLYGON((6.043073357781111 50.128051662794235,6.242751092156993 49.90222565367873,6.186320428094177 49.463802802114515,5.897759230176348 49.44266714130711,5.674051954784829 49.529483547557504,5.782417433300907 50.09032786722122,6.043073357781111 50.128051662794235)),geom) | 3
+Spatial Functions | ne_110m_admin_0_countries | S_TOUCHES(POINT(6.043073357781111 50.128051662794235),geom) | 3
+Spatial Functions | ne_110m_admin_0_countries | S_TOUCHES(POINT(6.242751092156993 49.90222565367873),geom) | 2
+Spatial Functions | ne_110m_admin_0_countries | S_TOUCHES(LINESTRING(6.043073357781111 50.128051662794235,6.242751092156993 49.90222565367873),geom) | 3
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_CROSSES(BBOX(0,40,10,50),geom) | 1
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_CROSSES(LINESTRING(-60 -90,-60 90),geom) | 2
+Spatial Functions | ne_110m_admin_0_countries | S_CONTAINS(BBOX(-180,-90,0,90),geom) | 44
+Spatial Functions | ne_110m_populated_places_simple | S_CONTAINS(BBOX(-180,-90,0,90),geom) | 74
+Spatial Functions | ne_110m_rivers_lake_centerlines | S_CONTAINS(BBOX(-180,-90,0,90),geom) | 4
+Spatial Functions | ne_110m_admin_0_countries | S_WITHIN(BBOX(7,50,8,51),geom) | 1
+Spatial Functions | ne_110m_admin_0_countries | S_WITHIN(LINESTRING(7 50,8 51),geom) | 1
+Spatial Functions | ne_110m_admin_0_countries | S_WITHIN(POINT(7.02 49.92),geom) | 1
+Spatial Functions | ne_110m_admin_0_countries | S_OVERLAPS(BBOX(-180,-90,0,90),geom) | 11
+Temporal Functions | ne_110m_populated_places_simple | t_after(date('2022-04-16'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_before(date('2022-04-16'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_disjoint(date('2022-04-16'),"date") | 2
+Temporal Functions | ne_110m_populated_places_simple | t_equals(date('2022-04-16'),"date") | 1 # DuckDB: the property must equal both the start and the end of the day
+Temporal Functions | ne_110m_populated_places_simple | t_intersects(date('2022-04-16'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_after(interval('2022-01-01','2022-12-31'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_before(interval('2022-01-01','2022-12-31'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_disjoint(interval('2022-01-01','2022-12-31'),"date") | 2
+Temporal Functions | ne_110m_populated_places_simple | t_equals(interval('2022-01-01','2022-12-31'),"date") | 0
+Temporal Functions | ne_110m_populated_places_simple | t_equals(interval('2022-04-16','2022-04-16'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_intersects(interval('2022-01-01','2022-12-31'),"date") | 1
+Temporal Functions | ne_110m_populated_places_simple | t_after(timestamp('2022-04-16T10:13:19Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_before(timestamp('2022-04-16T10:13:19Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_disjoint(timestamp('2022-04-16T10:13:19Z'),start) | 2
+Temporal Functions | ne_110m_populated_places_simple | t_equals(timestamp('2022-04-16T10:13:19Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_intersects(timestamp('2022-04-16T10:13:19Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_after(interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_before(interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z'),start) | 0
+Temporal Functions | ne_110m_populated_places_simple | t_disjoint(interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z'),start) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_equals(interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z'),start) | 0
+Temporal Functions | ne_110m_populated_places_simple | t_intersects(interval('2022-01-01T00:00:00Z','2022-12-31T23:59:59Z'),start) | 2
+Temporal Functions | ne_110m_populated_places_simple | t_after(interval('2023-01-01T00:00:00Z','..'),interval(start,end)) | 2
+Temporal Functions | ne_110m_populated_places_simple | t_before(interval('..','2022-04-16T10:13:19Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_disjoint(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:09Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_equals(interval('2021-04-16T10:15:59Z','2022-04-16T10:16:06Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | t_intersects(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:09Z'),interval(start,end)) | 2
+Temporal Functions | ne_110m_populated_places_simple | T_CONTAINS(interval('2021-04-16T10:13:19Z','2023-04-16T10:15:10Z'),interval(start,end)) | 2
+Temporal Functions | ne_110m_populated_places_simple | T_DURING(interval('2022-07-01T00:00:00Z','2022-12-31T23:59:59Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | T_FINISHES(interval('2022-04-16T10:13:19Z','2022-04-16T10:16:06Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | T_FINISHEDBY(interval('2022-04-16T10:13:19Z','2022-04-16T10:16:06Z'),interval(start,end)) | 0
+Temporal Functions | ne_110m_populated_places_simple | T_MEETS(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z'),interval(start,end)) | 1
+Temporal Functions | ne_110m_populated_places_simple | T_METBY(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z'),interval(start,end)) | 0
+Temporal Functions | ne_110m_populated_places_simple | T_OVERLAPPEDBY(interval('2020-04-16T10:13:19Z','2022-04-16T10:15:10Z'),interval(start,end)) | 0
+Temporal Functions | ne_110m_populated_places_simple | T_OVERLAPS(interval('2022-04-16T10:13:19Z','2023-04-16T10:15:10Z'),interval(start,end)) | 0
+Temporal Functions | ne_110m_populated_places_simple | T_STARTEDBY(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z'),interval(start,end)) | 0
+Temporal Functions | ne_110m_populated_places_simple | T_STARTS(interval('2022-04-16T10:13:19Z','2022-04-16T10:15:10Z'),interval(start,end)) | 1
+
+== /conf/arithmetic/test-data (Table 17. Predicates and expected results)
+Dependency | Data Source | Predicate | Expected number of items
+n/a | ne_110m_populated_places_simple | pop_other=1038280+8 | 1
+n/a | ne_110m_populated_places_simple | pop_other>=1038290-2*2^0 | 123
+n/a | ne_110m_populated_places_simple | pop_other>1038290-20/10 | 122
+n/a | ne_110m_populated_places_simple | pop_other>1038290-21 div 10 | 122 # DuckDB: there is no div() function
+n/a | ne_110m_populated_places_simple | pop_other>1038290-5%2 | 122
+n/a | ne_110m_populated_places_simple | pop_other<=1038200+8*11 | 121
+n/a | ne_110m_populated_places_simple | pop_other<1038280+2^3 | 120
+n/a | ne_110m_populated_places_simple | pop_other<>1038290-2^1 | 242
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other between 4000000/4 and (3*(900000+100000)) | 75
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not between 4000000/4 and (3*(900000+100000)) | 168
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 3 # evaluator: the expressions in the IN list are not evaluated
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 240 # evaluator: the expressions in the IN list are not evaluated
+Property-Property Comparisons | ne_110m_populated_places_simple | 1038280+8=pop_other | 1

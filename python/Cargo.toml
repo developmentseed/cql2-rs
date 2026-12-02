@@ -13,6 +13,7 @@ publish = false
 [lib]
 name = "cql2"
 crate-type = ["cdylib"]
+doc = false
 
 [dependencies]
 clap = { workspace = true }

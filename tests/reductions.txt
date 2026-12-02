@@ -78,3 +78,9 @@ numeric between 1 and 5
 numeric between 1 and 5
 eo:cloud_cover > -5
 true
+casei(unknownfield)
+casei(unknownfield)
+accenti(unknownfield)
+accenti(unknownfield)
+s_intersects(POINT(-93 45), BBOX(-94, 44, -92, 46))
+true
