@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - Upgraded dependencies. (`Cargo.toml`, `Cargo.lock`)
+- Upgraded `geo` to 0.34. `geo` 0.33 pins `earcut = "=0.4.5"`, so a crate that also needs a newer `earcut` (for example `mlt-core` 0.23+) could not be built with cql2. (`Cargo.toml`, `Cargo.lock`)
 - **Breaking:** `Validator::apply` returns `jsonschema::Evaluation` instead of `jsonschema::output::Output`, which jsonschema removed. (`src/validator.rs`)
 - **Breaking:** `Validator::validate` and `Validator::iter_errors` return jsonschema 0.61 error types. (`src/validator.rs`)
 - **Breaking:** `Geometry::GeoJSON` and `Error::GeoJSON` use geojson 1.0. (`Cargo.toml`)

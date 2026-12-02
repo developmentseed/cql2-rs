@@ -22,7 +22,7 @@ license = { workspace = true }
 keywords = ["cql2"]
 
 [dependencies]
-geo = "0.33.0"
+geo = "0.34.0"
 geo-types = "0.7.17"
 geojson = "1.0.0"
 geozero = "0.15.1"
