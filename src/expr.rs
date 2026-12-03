@@ -531,6 +531,11 @@ impl Expr {
                     interval: vec![Box::new(start), Box::new(end)],
                 })
             }
+            Expr::Array(elements) => elements
+                .into_iter()
+                .map(|element| element.reduce(j).map(Box::new))
+                .collect::<Result<_, _>>()
+                .map(Expr::Array),
             Expr::Operation { op, args } => {
                 // Dispatch below matches canonical spellings, and an expression left unfolded keeps
                 // the name it came in with.
@@ -805,20 +810,31 @@ impl Expr {
                         } else {
                             Ok(Expr::Operation { op, args })
                         }
-                    } else if op == "in" {
-                        // `x IN (a, b)` is `x = a OR x = b`, so a NULL among the candidates follows
-                        // the same three-valued logic: a match still decides the answer, and
-                        // without one the NULL leaves it unknown rather than false.
-                        let has_null = matches!(&right, Expr::Array(items)
-                            if items.iter().any(|item| matches!(item.as_ref(), Expr::Null)));
-                        let l: String = left.to_text()?;
-                        let r: HashSet<String> = right.try_into()?;
-                        let isin: bool = r.contains(&l);
-                        Ok(match (isin, has_null) {
-                            (true, _) => Expr::Bool(true),
-                            (false, true) => Expr::Null,
-                            (false, false) => Expr::Bool(false),
-                        })
+                    } else if let (true, Expr::Array(candidates)) = (op == "in", &right) {
+                        // `x IN (a, b)` is `x = a OR x = b`, so it is reduced as that: each
+                        // candidate is evaluated and compared by `=`'s own rule, and a NULL among
+                        // them follows the same three-valued logic. If that doesn't decide the
+                        // answer, the `IN` stays as it was written.
+                        let equalities = candidates
+                            .iter()
+                            .map(|candidate| {
+                                Box::new(Expr::Operation {
+                                    op: "=".to_string(),
+                                    args: vec![Box::new(left.clone()), candidate.clone()],
+                                })
+                            })
+                            .collect();
+                        Ok(
+                            match (Expr::Operation {
+                                op: "or".to_string(),
+                                args: equalities,
+                            })
+                            .reduce(j)?
+                            {
+                                decided @ (Expr::Bool(_) | Expr::Null) => decided,
+                                _ => Expr::Operation { op, args },
+                            },
+                        )
                     } else {
                         Ok(Expr::Operation { op, args })
                     }

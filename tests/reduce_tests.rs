@@ -576,3 +576,24 @@ fn a_comparison_with_a_null_property_is_not_a_match() {
     let item = json!({"properties": {"x": null}});
     assert!(!expr.matches(Some(&item)).unwrap());
 }
+
+/// The candidates of `IN` are evaluated and compared as `=` compares them.
+#[test]
+fn in_evaluates_its_candidates() {
+    for (filter, expected) in [
+        ("3 IN (1 + 2, 5)", true),
+        ("3 IN (1 + 1, 5)", false),
+        ("casei('Kiev') IN (casei('KIEV'))", true),
+        (
+            "DATE('2021-04-16') IN (DATE('2021-04-16'), DATE('2022-04-16'))",
+            true,
+        ),
+        (
+            "TIMESTAMP('2022-04-16T10:13:19Z') IN (TIMESTAMP('2022-04-16T10:13:20Z'))",
+            false,
+        ),
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(expected), "{filter}");
+    }
+}
