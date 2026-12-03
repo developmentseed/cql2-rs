@@ -63,7 +63,7 @@ impl ToDuckSQL for Expr {
                     sqlparser::ast::BinaryOperator::ArrowAt => {
                         *expr = list_fn("list_has_all", vec![*right.clone(), *left.clone()]);
                     }
-                    sqlparser::ast::BinaryOperator::AtAt => {
+                    sqlparser::ast::BinaryOperator::PGOverlap => {
                         *expr = list_fn("list_has_any", vec![*left.clone(), *right.clone()]);
                     }
                     _ => {}

@@ -147,7 +147,7 @@ fn sql_arity(op: &str) -> Arity {
 ///
 /// The opposite case is *not* handled here: `a_contains`, `a_containedBy`, `a_overlaps` and
 /// `a_equals` are function calls in cql2-text — ATOM, requiring nothing of their operands — but
-/// render as the infix `@>`, `<@`, `@@` and, for `a_equals`, a conjunction of two `@>`. Their
+/// render as the infix `@>`, `<@`, `&&` and, for `a_equals`, a conjunction of two `@>`. Their
 /// operands are therefore never parenthesized, which is sound only because what an array predicate
 /// takes as an operand (an array, a property, a function call) is itself an atom. The `a_equals`
 /// rendering wraps itself in parentheses for the same reason the `t_*` renderings do: it is a
@@ -589,7 +589,7 @@ impl ToSqlAst for Expr {
                     "s_disjoint" => func("st_disjoint", a)?,
                     "a_contains" => binop(BinaryOperator::AtArrow, a),
                     "a_containedBy" => binop(BinaryOperator::ArrowAt, a),
-                    "a_overlaps" => binop(BinaryOperator::AtAt, a),
+                    "a_overlaps" => binop(BinaryOperator::PGOverlap, a),
                     name if crate::expr::TEMPORALOPS.contains(&name) => temporal_sql(name, args)?,
                     _ => func(&canonical, a)?,
                 }
@@ -673,5 +673,11 @@ mod tests {
             divided.reduce(None).unwrap().to_sql().expect("renders"),
             "CAST('Infinity' AS DOUBLE)"
         );
+    }
+
+    #[test]
+    fn a_overlaps_is_postgresqls_operator() {
+        let expr: Expr = "a_overlaps(foo, bar)".parse().unwrap();
+        assert_eq!(expr.to_sql().unwrap(), "foo && bar");
     }
 }
