@@ -16,6 +16,7 @@ Get [Rust](https://rustup.rs/) and [uv](https://docs.astral.sh/uv/). Then:
 ```shell
 uv sync
 scripts/test   # cargo test (the crate and the CLI), then the Python package and its tests
+scripts/test-postgis   # runs our SQL in PostGIS, needs Docker
 scripts/lint   # rustfmt, clippy, mypy, ruff
 ```
 
