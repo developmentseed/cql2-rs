@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Infinity and NaN are cast to `DOUBLE PRECISION` instead of `DOUBLE`, a type PostgreSQL doesn't have. (`src/sql.rs`)
 - `LIKE` writes its escape as `E'\\'`, which PostgreSQL also reads correctly with `standard_conforming_strings` off. (`src/sql.rs`)
 - An array function with an operand that can't be an array, such as `a_contains(id = 1 OR tags, tags2)`, is an error in `to_sql` and `to_ducksql`. It was written without parentheses, so it changed the conditions around it. (`src/sql.rs`, `src/error.rs`)
+- `to_ducksql` writes `div` as `trunc(a / b)`, because DuckDB has no `div` function. (`src/duckdb.rs`)
 - A NUL character in a name or a text value is an error in `to_sql` and `to_ducksql`, instead of SQL that PostgreSQL refuses. (`src/sql.rs`, `src/error.rs`)
 - A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
 

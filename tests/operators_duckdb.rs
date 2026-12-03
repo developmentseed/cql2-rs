@@ -258,3 +258,39 @@ fn infinity_and_nan_are_read_in_postgis() {
     let expected = ["Infinity", "-Infinity", "NaN"].map(|name| Ok(name.to_string()));
     assert_eq!(postgis::select(&queries), expected);
 }
+
+/// `div` divides and truncates toward zero, as the evaluator does: `-5 div 2` is `-2`, not `-3`.
+const DIV_CASES: [(&str, f64); 4] = [
+    ("5 div 2", 2.0),
+    ("-5 div 2", -2.0),
+    ("5 div -2", -2.0),
+    ("7.5 div 2", 3.0),
+];
+
+#[test]
+fn div_truncates_toward_zero_in_duckdb() -> Result<()> {
+    let conn = Connection::open_in_memory()?;
+    for (cql2, expected) in DIV_CASES {
+        let expr: Expr = cql2.parse().unwrap();
+        assert_eq!(
+            expr.clone().reduce(None).unwrap(),
+            Expr::Float(expected),
+            "{cql2}"
+        );
+        let sql = expr.to_ducksql().unwrap();
+        let read: f64 = conn.query_row(&format!("SELECT {sql}"), [], |row| row.get(0))?;
+        assert_eq!(read, expected, "{sql}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the PostGIS container of scripts/test-postgis"]
+fn div_truncates_toward_zero_in_postgis() {
+    let queries = DIV_CASES.map(|(cql2, _)| {
+        let sql = cql2.parse::<Expr>().unwrap().to_sql().unwrap();
+        format!("SELECT ({sql})::float8")
+    });
+    let expected = DIV_CASES.map(|(_, value)| Ok(value.to_string()));
+    assert_eq!(postgis::select(&queries), expected);
+}

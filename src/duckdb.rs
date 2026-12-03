@@ -5,11 +5,44 @@ use sqlparser::ast::{
 };
 use std::ops::ControlFlow;
 
-/// A DuckDB list predicate, named by a literal.
+/// A DuckDB function, named by a literal.
 ///
 /// [`func`] rejects an empty name, which none of these are.
 fn list_fn(name: &'static str, args: Vec<SqlExpr>) -> SqlExpr {
     func(name, args).expect("a literal function name is never empty")
+}
+
+/// The two plain arguments of a function call.
+fn unnamed_args(function: &Function) -> Option<[SqlExpr; 2]> {
+    let FunctionArguments::List(list) = &function.args else {
+        return None;
+    };
+    list.args
+        .iter()
+        .map(|arg| match arg {
+            FunctionArg::Unnamed(FunctionArgExpr::Expr(expr)) => Some(expr.clone()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?
+        .try_into()
+        .ok()
+}
+
+/// Whether an operation binds as tightly as `/`, so it needs no parentheses on its left.
+fn binds_like_division(expr: &SqlExpr) -> bool {
+    matches!(
+        expr,
+        SqlExpr::BinaryOp {
+            op: sqlparser::ast::BinaryOperator::Multiply
+                | sqlparser::ast::BinaryOperator::Divide
+                | sqlparser::ast::BinaryOperator::Modulo,
+            ..
+        }
+    )
+}
+
+fn wrap(expr: SqlExpr) -> SqlExpr {
+    SqlExpr::Nested(Box::new(expr))
 }
 
 /// Trait for generating SQL for DuckDB with Spatial Extension
@@ -71,6 +104,27 @@ impl ToDuckSQL for Expr {
             } else if let SqlExpr::Function(function) = expr {
                 if function.name.to_string() == "unaccent" {
                     function.name = ObjectName::from(Ident::new("strip_accents"));
+                } else if function.name.to_string() == "div" {
+                    // DuckDB has no `div`. Its `/` divides as floats, and `trunc` rounds toward
+                    // zero as `div` does: `-5 div 2` is `-2`, where `floor` would give `-3`.
+                    if let Some([left, right]) = unnamed_args(function) {
+                        let left = match left {
+                            SqlExpr::BinaryOp { .. } if !binds_like_division(&left) => wrap(left),
+                            left => left,
+                        };
+                        let right = match right {
+                            right @ SqlExpr::BinaryOp { .. } => wrap(right),
+                            right => right,
+                        };
+                        *expr = list_fn(
+                            "trunc",
+                            vec![SqlExpr::BinaryOp {
+                                left: Box::new(left),
+                                op: sqlparser::ast::BinaryOperator::Divide,
+                                right: Box::new(right),
+                            }],
+                        );
+                    }
                 }
             }
             ControlFlow::<()>::Continue(())
@@ -101,5 +155,18 @@ mod tests {
     fn accenti_uses_duckdbs_function() {
         let expr: Expr = "ACCENTI(foo) = 'Zoe'".parse().unwrap();
         assert_eq!(expr.to_ducksql().unwrap(), "strip_accents(foo) = 'Zoe'");
+    }
+
+    #[test]
+    fn div_truncates_a_division() {
+        for (filter, sql) in [
+            ("x = a div b", "x = trunc(a / b)"),
+            ("x = (a + 1) div b", "x = trunc((a + 1) / b)"),
+            ("x = a * 2 div b", "x = trunc(a * 2 / b)"),
+            ("x = a div (b * 2)", "x = trunc(a / (b * 2))"),
+        ] {
+            let expr: Expr = filter.parse().unwrap();
+            assert_eq!(expr.to_ducksql().unwrap(), sql, "{filter}");
+        }
     }
 }
