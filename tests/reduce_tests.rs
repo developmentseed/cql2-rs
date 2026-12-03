@@ -597,3 +597,15 @@ fn in_evaluates_its_candidates() {
         assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(expected), "{filter}");
     }
 }
+
+/// A chain with an unknown operand can't be folded to a number, so it comes back as written, however
+/// long it is.
+#[test]
+fn a_long_chain_with_an_unknown_operand_is_left_as_written() {
+    let operands: Vec<String> = std::iter::once(r#"{"property":"a"}"#.to_string())
+        .chain((0..10_000).map(|i| i.to_string()))
+        .collect();
+    let json = format!(r#"{{"op":"+","args":[{}]}}"#, operands.join(","));
+    let expr: Expr = json.parse().unwrap();
+    assert_eq!(expr.clone().reduce(None).unwrap(), expr);
+}

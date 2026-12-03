@@ -730,6 +730,10 @@ impl Expr {
                     let mut operands = args.iter().map(|arg| arg.as_ref().clone());
                     let first = operands.next().expect("length checked above");
                     let folded = operands.try_fold(first, |left, right| {
+                        // No operand is NULL, so once the result is unknown it stays unknown.
+                        if is_unknown(&left) {
+                            return Ok(left);
+                        }
                         Expr::Operation {
                             op: op.clone(),
                             args: vec![Box::new(left), Box::new(right)],
@@ -738,9 +742,10 @@ impl Expr {
                     })?;
                     // A chain that did not fold all the way keeps the flat shape it came in with,
                     // rather than the half-folded nest the fold left behind.
-                    Ok(match folded {
-                        Expr::Operation { .. } => Expr::Operation { op, args },
-                        value => value,
+                    Ok(if is_unknown(&folded) {
+                        Expr::Operation { op, args }
+                    } else {
+                        folded
                     })
                 } else if args.len() != 2 {
                     Ok(Expr::Operation { op, args })
