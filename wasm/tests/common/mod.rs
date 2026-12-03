@@ -191,3 +191,15 @@ fn test_to_ducksql_date() {
     assert!(ducksql.contains("CAST('2020-01-01' AS DATE)"));
     assert!(ducksql.contains("> b"));
 }
+
+#[wasm_bindgen_test]
+fn test_deep_nesting_is_refused() {
+    let text = format!("{}a = 1{}", "(".repeat(10_000), ")".repeat(10_000));
+    assert!(CQL2Expression::new(text.into()).is_err());
+    let json = format!(
+        "{}true{}",
+        r#"{"op":"not","args":["#.repeat(10_000),
+        "]}".repeat(10_000)
+    );
+    assert!(CQL2Expression::new(json.into()).is_err());
+}

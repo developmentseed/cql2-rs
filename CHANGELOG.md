@@ -36,6 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A NUL character in a name or a text value is an error in `to_sql` and `to_ducksql`, instead of SQL that PostgreSQL refuses. (`src/sql.rs`, `src/error.rs`)
 - JavaScript: `new Expr` accepts a cql2-json object, instead of failing with "memory access out of bounds". (`wasm/src/lib.rs`)
 - cql2-json is recognized after leading whitespace. (`src/expr.rs`, `cli/src/lib.rs`)
+- A filter that nests deeper than 64 levels is the new `Error::NestingTooDeep`, a `ValueError` in Python, instead of a crash. `cql2::MAX_NESTING` is the limit, and a chain of `AND` or `OR` counts as one level. (`src/parser.rs`, `src/expr.rs`, `src/error.rs`, `python/src/lib.rs`)
+- A mistake inside parentheses in cql2-text fails at once. Inside 22 levels it took 9 seconds, twice as long for each level more. (`src/cql2.pest`)
+- Python `Expr(dict)` and JavaScript `new Expr(object)` read the filter as JSON text, so one nested too deep is an error instead of a crash. (`python/src/lib.rs`, `wasm/src/lib.rs`)
 - A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
 
 ### Other

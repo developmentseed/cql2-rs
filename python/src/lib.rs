@@ -17,6 +17,7 @@ create_exception!(cql2, ParseError, PyException);
 enum Error {
     Cql2(::cql2::Error),
     Pythonize(pythonize::PythonizeError),
+    Python(PyErr),
 }
 
 /// Crate specific result type.
@@ -78,7 +79,13 @@ impl Expr {
         if let Ok(s) = cql2.extract::<&str>() {
             s.parse().map(Expr).map_err(Error::from)
         } else {
-            let expr: ::cql2::Expr = pythonize::depythonize(&cql2)?;
+            // Through JSON text, so a dict nests only as deep as cql2-json may.
+            let json: String = cql2
+                .py()
+                .import("json")?
+                .call_method1("dumps", (&cql2,))?
+                .extract()?;
+            let expr = ::cql2::parse_json(&json).map_err(::cql2::Error::from)?;
             Ok(Expr(expr))
         }
     }
@@ -143,6 +150,7 @@ impl From<Error> for PyErr {
                 InvalidCql2Text(..)
                 | InvalidNumberOfArguments { .. }
                 | MissingArgument(..)
+                | NestingTooDeep(..)
                 | ParseBool(..)
                 | ParseFloat(..)
                 | ParseInt(..) => PyValueError::new_err(error.to_string()),
@@ -150,6 +158,7 @@ impl From<Error> for PyErr {
                 _ => PyException::new_err(error.to_string()),
             },
             Error::Pythonize(error) => error.into(),
+            Error::Python(error) => error,
         }
     }
 }
@@ -163,6 +172,12 @@ impl From<::cql2::Error> for Error {
 impl From<pythonize::PythonizeError> for Error {
     fn from(value: pythonize::PythonizeError) -> Self {
         Error::Pythonize(value)
+    }
+}
+
+impl From<PyErr> for Error {
+    fn from(value: PyErr) -> Self {
+        Error::Python(value)
     }
 }
 

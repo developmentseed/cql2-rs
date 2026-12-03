@@ -1,4 +1,7 @@
-use crate::{Error, Expr, Geometry};
+use crate::{
+    expr::{depth, MAX_NESTING},
+    Error, Expr, Geometry,
+};
 use pest::{iterators::Pairs, pratt_parser::PrattParser, Parser};
 use std::borrow::Cow;
 
@@ -11,6 +14,7 @@ use std::borrow::Cow;
 /// let expr = cql2::parse_text(s);
 /// ```
 pub fn parse_text(s: &str) -> Result<Expr, Error> {
+    check_parentheses(s)?;
     // `ExprRoot` is anchored between `SOI` and `EOI`, so input the grammar cannot consume in full
     // is a parse error rather than a silently truncated expression.
     let mut pairs = CQL2Parser::parse(Rule::ExprRoot, s).map_err(Box::new)?;
@@ -18,6 +22,63 @@ pub fn parse_text(s: &str) -> Result<Expr, Error> {
         .next()
         .ok_or_else(|| Error::InvalidCql2Text(s.to_string()))?;
     parse_expr(expr.into_inner()).map(crate::expr::normalize)
+}
+
+/// Refuses parentheses nested deeper than [MAX_NESTING], before the grammar recurses once for each
+/// level. A parenthesis inside a string or a quoted name is text.
+fn check_parentheses(s: &str) -> Result<(), Error> {
+    let mut depth = 0usize;
+    let mut quote = None;
+    for c in s.chars() {
+        match (quote, c) {
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') if depth == MAX_NESTING => return Err(Error::NestingTooDeep(MAX_NESTING)),
+            (None, '(') => depth += 1,
+            (None, ')') => depth = depth.saturating_sub(1),
+            // A doubled quote inside a quoted token closes it and opens it again.
+            (Some(open), c) if c == open => quote = None,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Refuses a run of more than [MAX_NESTING] prefix operators and comparisons in one expression.
+/// pest's operator parser recurses once for each before any code here sees the result. `AND` and
+/// `OR` end a run, since the parser returns to the top before reading what follows them.
+fn check_operator_runs(pairs: &Pairs<'_, Rule>) -> Result<(), Error> {
+    let mut run = 0;
+    for pair in pairs.clone() {
+        match pair.as_rule() {
+            Rule::And | Rule::Or => run = 0,
+            Rule::UnaryNot
+            | Rule::Negative
+            | Rule::Eq
+            | Rule::NotEq
+            | Rule::Gt
+            | Rule::GtEq
+            | Rule::Lt
+            | Rule::LtEq
+            | Rule::Like => run += 1,
+            _ => {}
+        }
+        if run > MAX_NESTING {
+            return Err(Error::NestingTooDeep(MAX_NESTING));
+        }
+    }
+    Ok(())
+}
+
+/// Refuses an expression that nests deeper than [MAX_NESTING].
+///
+/// Each operation is checked as it is built, so a tree walked here is never more than a few levels
+/// past the limit.
+fn checked(expr: Expr) -> Result<Expr, Error> {
+    if depth(&expr) > MAX_NESTING {
+        Err(Error::NestingTooDeep(MAX_NESTING))
+    } else {
+        Ok(expr)
+    }
 }
 
 #[derive(pest_derive::Parser)]
@@ -108,11 +169,10 @@ fn restore_single_element_array(op: &str, args: &mut [Box<Expr>]) {
 }
 
 fn parse_expr(expression_pairs: Pairs<'_, Rule>) -> Result<Expr, Error> {
+    check_operator_runs(&expression_pairs)?;
     PRATT_PARSER
         .map_primary(|primary| match primary.as_rule() {
-            Rule::Expr | Rule::ExpressionInParentheses | Rule::BetweenOperand => {
-                parse_expr(primary.into_inner())
-            }
+            Rule::Expr | Rule::BetweenOperand => parse_expr(primary.into_inner()),
             Rule::DECIMAL | Rule::Double => Ok(Expr::Float(primary.as_str().parse::<f64>()?)),
             Rule::SingleQuotedString => {
                 Ok(Expr::Literal(strip_quotes(primary.as_str()).to_string()))
@@ -214,20 +274,25 @@ fn parse_expr(expression_pairs: Pairs<'_, Rule>) -> Result<Expr, Error> {
                     _ => Ok(Expr::Operation { op, args }),
                 }
             }
-            Rule::Array => {
+            Rule::Parenthesized => {
                 let pairs = primary.into_inner();
                 let mut array_elements = Vec::new();
                 for pair in pairs {
                     array_elements.push(Box::new(parse_expr(pair.into_inner())?))
                 }
-                Ok(Expr::Array(array_elements))
+                // One item in parentheses is a grouping, and more are a list.
+                if array_elements.len() == 1 {
+                    Ok(*array_elements.remove(0))
+                } else {
+                    Ok(Expr::Array(array_elements))
+                }
             }
             Rule::Null => Ok(Expr::Null),
 
             rule => unreachable!("parse_expr expected atomic rule, found {:?}", rule),
         })
         .map_infix(|lhs, op, rhs| {
-            let lhs = lhs?;
+            let mut lhs = lhs?;
             let rhs = rhs?;
 
             // `LIKE` and `IN` carry an optional leading `NOT` as a `NotFlag` child, so the matched
@@ -252,23 +317,37 @@ fn parse_expr(expression_pairs: Pairs<'_, Rule>) -> Result<Expr, Error> {
                 rhs
             };
 
+            // A chain of `AND` or `OR` is one operation, as `normalize` makes it. Joining it while
+            // parsing keeps a long chain one level deep.
+            if matches!(opstring.as_str(), "and" | "or") {
+                if let Expr::Operation { op, args } = &mut lhs {
+                    if *op == opstring && args.len() >= 2 {
+                        if depth(&rhs) >= MAX_NESTING {
+                            return Err(Error::NestingTooDeep(MAX_NESTING));
+                        }
+                        args.push(Box::new(rhs));
+                        return Ok(lhs);
+                    }
+                }
+            }
+
             let retexpr = Expr::Operation {
                 op: opstring,
                 args: vec![Box::new(lhs), Box::new(rhs)],
             };
 
             if notflag {
-                return Ok(Expr::Operation {
+                return checked(Expr::Operation {
                     op: "not".to_string(),
                     args: vec![Box::new(retexpr)],
                 });
             }
-            Ok(retexpr)
+            checked(retexpr)
         })
         .map_prefix(|op, child| {
             let child = child?;
             match op.as_rule() {
-                Rule::UnaryNot => Ok(Expr::Operation {
+                Rule::UnaryNot => checked(Expr::Operation {
                     op: "not".to_string(),
                     args: vec![Box::new(child)],
                 }),
@@ -276,7 +355,7 @@ fn parse_expr(expression_pairs: Pairs<'_, Rule>) -> Result<Expr, Error> {
                     // A negated numeric literal is itself a numeric literal, e.g.
                     // `-2` is `Float(-2.0)`, not `-1 * 2`.
                     Expr::Float(v) => Ok(Expr::Float(-v)),
-                    _ => Ok(Expr::Operation {
+                    _ => checked(Expr::Operation {
                         op: "*".to_string(),
                         args: vec![Box::new(Expr::Float(-1.0)), Box::new(child)],
                     }),
@@ -317,14 +396,15 @@ fn parse_expr(expression_pairs: Pairs<'_, Rule>) -> Result<Expr, Error> {
                 rule => unreachable!("parse_expr expected postfix operator, found {:?}", rule),
             };
             if notflag {
-                return Ok(Expr::Operation {
+                return checked(Expr::Operation {
                     op: "not".to_string(),
                     args: vec![Box::new(retexpr)],
                 });
             };
-            Ok(retexpr)
+            checked(retexpr)
         })
         .parse(expression_pairs)
+        .and_then(checked)
 }
 
 #[cfg(test)]

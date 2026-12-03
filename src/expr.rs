@@ -84,6 +84,28 @@ fn canonical_ops() -> impl Iterator<Item = &'static str> {
     .flat_map(|ops| ops.iter().copied())
 }
 
+/// How many levels an expression may nest, in cql2-text and cql2-json alike.
+///
+/// Reading, writing and evaluating an expression recurse once for each level, so the limit keeps a
+/// filter from running out of stack. A value is one level and each operation around it is one more.
+/// A chain of `AND` or `OR`, such as `a AND b AND c`, is one operation.
+///
+/// The length of a filter isn't limited. Limit it where requests arrive, as HTTP servers do.
+pub const MAX_NESTING: usize = 64;
+
+/// How many levels `expr` nests, as [MAX_NESTING] counts them.
+pub(crate) fn depth(expr: &Expr) -> usize {
+    let children: Vec<&Expr> = match expr {
+        Expr::Operation { args: items, .. }
+        | Expr::Interval { interval: items }
+        | Expr::BBox { bbox: items }
+        | Expr::Array(items) => items.iter().map(Box::as_ref).collect(),
+        Expr::Timestamp { timestamp: item } | Expr::Date { date: item } => vec![item.as_ref()],
+        _ => Vec::new(),
+    };
+    1 + children.into_iter().map(depth).max().unwrap_or(0)
+}
+
 /// Puts an expression into the crate's canonical form.
 ///
 /// Both encodings run through this, so cql2-text and cql2-json describe the same expression
@@ -296,7 +318,11 @@ impl<'de> Deserialize<'de> for Expr {
         // As above: the derived inherent function. Nested expressions come back through this impl,
         // so they are already normalized; `normalize` is idempotent, so the outer pass is free to
         // run over them again.
-        Expr::deserialize(deserializer).map(normalize)
+        let expr = Expr::deserialize(deserializer).map(normalize)?;
+        if depth(&expr) > MAX_NESTING {
+            return Err(serde::de::Error::custom(Error::NestingTooDeep(MAX_NESTING)));
+        }
+        Ok(expr)
     }
 }
 

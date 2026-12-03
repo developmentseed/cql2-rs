@@ -28,7 +28,10 @@ impl CQL2Expression {
         let e: cql2::Expr = if let Some(s) = v.as_string() {
             s.parse()?
         } else if v.is_object() {
-            serde_wasm_bindgen::from_value(v)?
+            // Through JSON text, so an object nests only as deep as cql2-json may.
+            let json = js_sys::JSON::stringify(&v)
+                .map_err(|err| JsError::new(&String::from(js_sys::Error::from(err).to_string())))?;
+            cql2::parse_json(&String::from(json))?
         } else {
             return Err(JsError::new("expected a string or an object"));
         };

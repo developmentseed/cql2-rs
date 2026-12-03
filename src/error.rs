@@ -128,6 +128,10 @@ pub enum Error {
     #[error("a GEOMETRYCOLLECTION cannot contain another GEOMETRYCOLLECTION: CQL2 admits only POINT, LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING and MULTIPOLYGON as members")]
     NestedGeometryCollection,
 
+    /// An expression nests deeper than [crate::MAX_NESTING] levels.
+    #[error("the expression nests deeper than {0} levels")]
+    NestingTooDeep(usize),
+
     /// A number with no cql2-text spelling.
     ///
     /// cql2-text has no literal for an infinity or a NaN, and `f64::to_string` writes them as the

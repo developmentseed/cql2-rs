@@ -176,3 +176,27 @@ def test_reduce() -> None:
 def test_parse_file_errors(fixtures: Path) -> None:
     with pytest.raises(OSError):
         cql2.parse_file(fixtures / "missing.txt")
+
+
+def test_a_filter_nests_at_most_64_levels() -> None:
+    # `NOT` around `true` is two levels, and each `NOT` is one more.
+    deepest = cql2.Expr("NOT " * 63 + "true")
+    for output in (
+        deepest.to_text,
+        deepest.to_json,
+        deepest.to_sql,
+        deepest.to_ducksql,
+    ):
+        output()
+    with pytest.raises(ValueError, match="nests deeper than 64 levels"):
+        cql2.Expr("NOT " * 64 + "true")
+    with pytest.raises(ValueError, match="nests deeper than 64 levels"):
+        cql2.Expr("(" * 10_000 + "a = 1" + ")" * 10_000)
+
+
+def test_a_dict_nests_only_as_deep_as_cql2_json() -> None:
+    mapping: dict[str, Any] = {"op": "=", "args": [{"property": "a"}, 1]}
+    for _ in range(100):
+        mapping = {"op": "not", "args": [mapping]}
+    with pytest.raises(Exception, match="recursion limit exceeded"):
+        cql2.Expr(mapping)
