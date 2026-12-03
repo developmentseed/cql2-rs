@@ -136,7 +136,7 @@ pub enum Error {
     /// reachable from an expression that parsed — `1 / 0` reduces to an infinity and `0 / 0` to a
     /// NaN — and there is nothing correct to emit for them, so rendering one is an error.
     ///
-    /// SQL is not affected: `to_sql` writes them as `CAST('Infinity' AS DOUBLE)` and friends.
+    /// SQL is not affected: `to_sql` writes them as `CAST('Infinity' AS DOUBLE PRECISION)` and friends.
     #[error("{0} has no cql2-text spelling: cql2-text has no literal for an infinity or a NaN")]
     NonFiniteNumber(f64),
 

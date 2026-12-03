@@ -216,3 +216,28 @@ fn like_and_array_functions_select_the_same_rows_in_postgis() {
         assert_eq!(ids, Ok(expected.join(" ")), "{query}");
     }
 }
+
+/// Numbers that SQL has no literal for, which `1 / 0` and `0 / 0` reduce to.
+const NON_FINITE: [f64; 3] = [f64::INFINITY, f64::NEG_INFINITY, f64::NAN];
+
+#[test]
+fn duckdb_reads_infinity_and_nan() -> Result<()> {
+    let conn = Connection::open_in_memory()?;
+    for value in NON_FINITE {
+        let sql = Expr::Float(value).to_ducksql().unwrap();
+        let read: f64 = conn.query_row(&format!("SELECT {sql}"), [], |row| row.get(0))?;
+        assert_eq!(read.to_string(), value.to_string(), "{sql}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the PostGIS container of scripts/test-postgis"]
+fn infinity_and_nan_are_read_in_postgis() {
+    let queries = NON_FINITE.map(|value| {
+        let sql = Expr::Float(value).to_sql().unwrap();
+        format!("SELECT {sql}")
+    });
+    let expected = ["Infinity", "-Infinity", "NaN"].map(|name| Ok(name.to_string()));
+    assert_eq!(postgis::select(&queries), expected);
+}

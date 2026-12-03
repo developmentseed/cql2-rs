@@ -93,10 +93,7 @@ fn float_expr(value: &f64) -> SqlExpr {
     } else {
         "-Infinity"
     };
-    cast(
-        lit_expr(name),
-        sqlparser::ast::DataType::Double(sqlparser::ast::ExactNumberInfo::None),
-    )
+    cast(lit_expr(name), sqlparser::ast::DataType::DoublePrecision)
 }
 
 fn args2ast(args: &[Box<Expr>]) -> Result<Vec<SqlExpr>, Error> {
@@ -665,13 +662,13 @@ mod tests {
             (f64::NAN, "NaN"),
         ] {
             let sql = Expr::Float(value).to_sql().expect("renders as SQL");
-            assert_eq!(sql, format!("CAST('{name}' AS DOUBLE)"));
+            assert_eq!(sql, format!("CAST('{name}' AS DOUBLE PRECISION)"));
         }
         // Reachable from an expression that parsed: division by zero reduces to an infinity.
         let divided: Expr = "1 / 0".parse().unwrap();
         assert_eq!(
             divided.reduce(None).unwrap().to_sql().expect("renders"),
-            "CAST('Infinity' AS DOUBLE)"
+            "CAST('Infinity' AS DOUBLE PRECISION)"
         );
     }
 
