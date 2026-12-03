@@ -20,9 +20,18 @@ pub struct CQL2Expression(cql2::Expr);
 
 #[wasm_bindgen(js_class = Expr)]
 impl CQL2Expression {
+    /// Create an expression from a cql2-text string, a cql2-json string or a cql2-json object
     #[wasm_bindgen(constructor)]
-    pub fn new(v: String) -> Result<CQL2Expression, JsError> {
-        let e: cql2::Expr = v.parse()?;
+    pub fn new(
+        #[wasm_bindgen(unchecked_param_type = "string | object")] v: JsValue,
+    ) -> Result<CQL2Expression, JsError> {
+        let e: cql2::Expr = if let Some(s) = v.as_string() {
+            s.parse()?
+        } else if v.is_object() {
+            serde_wasm_bindgen::from_value(v)?
+        } else {
+            return Err(JsError::new("expected a string or an object"));
+        };
         Ok(CQL2Expression(e))
     }
 

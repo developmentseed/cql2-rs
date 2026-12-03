@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `reduce` evaluates the elements of a list: `(1 + 2)` becomes `(3)`. (`src/expr.rs`)
 - `to_ducksql` writes `div` as `trunc(a / b)`, because DuckDB has no `div` function. (`src/duckdb.rs`)
 - A NUL character in a name or a text value is an error in `to_sql` and `to_ducksql`, instead of SQL that PostgreSQL refuses. (`src/sql.rs`, `src/error.rs`)
+- JavaScript: `new Expr` accepts a cql2-json object, instead of failing with "memory access out of bounds". (`wasm/src/lib.rs`)
+- cql2-json is recognized after leading whitespace. (`src/expr.rs`, `cli/src/lib.rs`)
 - A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
 
 ### Other

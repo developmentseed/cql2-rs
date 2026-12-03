@@ -134,7 +134,7 @@ impl Cli {
             .map(Ok)
             .unwrap_or_else(read_stdin)?;
         let input_format = self.input_format.unwrap_or_else(|| {
-            if input.starts_with('{') {
+            if input.trim_start().starts_with('{') {
                 InputFormat::Json
             } else {
                 InputFormat::Text

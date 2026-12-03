@@ -12,8 +12,7 @@ use wasm_bindgen_test::*;
 
 #[wasm_bindgen_test]
 fn is_valid() {
-    let expr =
-        CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".to_string()).unwrap();
+    let expr = CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".into()).unwrap();
     assert!(expr.is_valid());
 }
 
@@ -32,15 +31,13 @@ fn test_parse_json() {
 
 #[wasm_bindgen_test]
 fn test_validate_valid_expression() {
-    let expr =
-        CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".to_string()).unwrap();
+    let expr = CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".into()).unwrap();
     assert!(expr.validate().is_ok());
 }
 
 #[wasm_bindgen_test]
 fn test_to_json() {
-    let expr =
-        CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".to_string()).unwrap();
+    let expr = CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".into()).unwrap();
     let json = expr.to_json().unwrap();
     // Convert JsValue to JSON string for validation
     let json_str = js_sys::JSON::stringify(&json).unwrap();
@@ -51,8 +48,7 @@ fn test_to_json() {
 
 #[wasm_bindgen_test]
 fn test_to_json_pretty() {
-    let expr =
-        CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".to_string()).unwrap();
+    let expr = CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".into()).unwrap();
     let json = expr.to_json_pretty().unwrap();
     assert!(json.contains("landsat:scene_id"));
     assert!(json.contains("\n")); // Should have newlines for pretty printing
@@ -69,8 +65,7 @@ fn test_to_text() {
 
 #[wasm_bindgen_test]
 fn test_to_sql() {
-    let expr =
-        CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".to_string()).unwrap();
+    let expr = CQL2Expression::new("landsat:scene_id = 'LC82030282019133LGN00'".into()).unwrap();
     let sql = expr.to_sql().unwrap();
     assert!(sql.contains("landsat:scene_id"));
     assert!(sql.contains("LC82030282019133LGN00"));
@@ -78,7 +73,7 @@ fn test_to_sql() {
 
 #[wasm_bindgen_test]
 fn test_matches_with_matching_item() {
-    let expr = CQL2Expression::new("id = 1".to_string()).unwrap();
+    let expr = CQL2Expression::new("id = 1".into()).unwrap();
     let item = r#"{"id": 1, "name": "test"}"#;
     let value: serde_json::Value = serde_json::from_str(item).unwrap();
     let js_value: JsValue = serde_wasm_bindgen::to_value(&value).unwrap();
@@ -88,7 +83,7 @@ fn test_matches_with_matching_item() {
 
 #[wasm_bindgen_test]
 fn test_matches_with_non_matching_item() {
-    let expr = CQL2Expression::new("id = 1".to_string()).unwrap();
+    let expr = CQL2Expression::new("id = 1".into()).unwrap();
     let item = r#"{"id": 2, "name": "test"}"#;
     let value: serde_json::Value = serde_json::from_str(item).unwrap();
     let js_value: JsValue = serde_wasm_bindgen::to_value(&value).unwrap();
@@ -98,14 +93,14 @@ fn test_matches_with_non_matching_item() {
 
 #[wasm_bindgen_test]
 fn test_matches_without_item() {
-    let expr = CQL2Expression::new("true".to_string()).unwrap();
+    let expr = CQL2Expression::new("true".into()).unwrap();
     let result = expr.matches(JsValue::NULL).unwrap();
     assert!(result);
 }
 
 #[wasm_bindgen_test]
 fn test_reduce_without_item() {
-    let expr = CQL2Expression::new("1 + 2".to_string()).unwrap();
+    let expr = CQL2Expression::new("1 + 2".into()).unwrap();
     let reduced = expr.reduce(JsValue::NULL).unwrap();
     let text = reduced.to_text().unwrap();
     assert_eq!(text, "3");
@@ -113,7 +108,7 @@ fn test_reduce_without_item() {
 
 #[wasm_bindgen_test]
 fn test_reduce_with_item() {
-    let expr = CQL2Expression::new("id + 10".to_string()).unwrap();
+    let expr = CQL2Expression::new("id + 10".into()).unwrap();
     let item = r#"{"id": 5}"#;
     let value: serde_json::Value = serde_json::from_str(item).unwrap();
     let js_value: JsValue = serde_wasm_bindgen::to_value(&value).unwrap();
@@ -124,8 +119,8 @@ fn test_reduce_with_item() {
 
 #[wasm_bindgen_test]
 fn test_add_expressions() {
-    let expr1 = CQL2Expression::new("id = 1".to_string()).unwrap();
-    let expr2 = CQL2Expression::new("name = 'test'".to_string()).unwrap();
+    let expr1 = CQL2Expression::new("id = 1".into()).unwrap();
+    let expr2 = CQL2Expression::new("name = 'test'".into()).unwrap();
     let combined = expr1.add(&expr2);
     let text = combined.to_text().unwrap();
     assert!(text.contains("id"));
@@ -135,28 +130,28 @@ fn test_add_expressions() {
 
 #[wasm_bindgen_test]
 fn test_equals_same_expressions() {
-    let expr1 = CQL2Expression::new("id = 1".to_string()).unwrap();
-    let expr2 = CQL2Expression::new("id = 1".to_string()).unwrap();
+    let expr1 = CQL2Expression::new("id = 1".into()).unwrap();
+    let expr2 = CQL2Expression::new("id = 1".into()).unwrap();
     assert!(expr1.equals(&expr2));
 }
 
 #[wasm_bindgen_test]
 fn test_equals_different_expressions() {
-    let expr1 = CQL2Expression::new("id = 1".to_string()).unwrap();
-    let expr2 = CQL2Expression::new("id = 2".to_string()).unwrap();
+    let expr1 = CQL2Expression::new("id = 1".into()).unwrap();
+    let expr2 = CQL2Expression::new("id = 2".into()).unwrap();
     assert!(!expr1.equals(&expr2));
 }
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_simple() {
-    let expr = CQL2Expression::new("foo = 1".to_string()).unwrap();
+    let expr = CQL2Expression::new("foo = 1".into()).unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert_eq!(ducksql, "foo = 1");
 }
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_spatial() {
-    let expr = CQL2Expression::new("s_intersects(geom, POINT(0 0))".to_string()).unwrap();
+    let expr = CQL2Expression::new("s_intersects(geom, POINT(0 0))".into()).unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert!(ducksql.contains("st_intersects"));
     assert!(ducksql.contains("st_geomfromtext"));
@@ -165,10 +160,9 @@ fn test_to_ducksql_spatial() {
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_complex() {
-    let expr = CQL2Expression::new(
-        "s_intersects(geom, POINT(0 0)) and foo >= 1 and bar = 'baz'".to_string(),
-    )
-    .unwrap();
+    let expr =
+        CQL2Expression::new("s_intersects(geom, POINT(0 0)) and foo >= 1 and bar = 'baz'".into())
+            .unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert!(ducksql.contains("st_intersects"));
     assert!(ducksql.contains("foo >= 1"));
@@ -177,15 +171,14 @@ fn test_to_ducksql_complex() {
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_array_contains() {
-    let expr = CQL2Expression::new("a_contains(foo, bar)".to_string()).unwrap();
+    let expr = CQL2Expression::new("a_contains(foo, bar)".into()).unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert_eq!(ducksql, "list_has_all(foo, bar)");
 }
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_timestamp() {
-    let expr =
-        CQL2Expression::new("TIMESTAMP('2020-01-01 00:00:00Z') >= somedate".to_string()).unwrap();
+    let expr = CQL2Expression::new("TIMESTAMP('2020-01-01 00:00:00Z') >= somedate".into()).unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert!(ducksql.contains("CAST('2020-01-01T00:00:00Z' AS TIMESTAMP WITH TIME ZONE)"));
     assert!(ducksql.contains(">="));
@@ -193,7 +186,7 @@ fn test_to_ducksql_timestamp() {
 
 #[wasm_bindgen_test]
 fn test_to_ducksql_date() {
-    let expr = CQL2Expression::new("DATE('2020-01-01') > b".to_string()).unwrap();
+    let expr = CQL2Expression::new("DATE('2020-01-01') > b".into()).unwrap();
     let ducksql = expr.to_ducksql().unwrap();
     assert!(ducksql.contains("CAST('2020-01-01' AS DATE)"));
     assert!(ducksql.contains("> b"));

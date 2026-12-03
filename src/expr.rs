@@ -1125,7 +1125,7 @@ impl FromStr for Expr {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Expr, Error> {
-        if s.starts_with('{') {
+        if s.trim_start().starts_with('{') {
             crate::parse_json(s).map_err(Error::from)
         } else {
             crate::parse_text(s)

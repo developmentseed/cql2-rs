@@ -246,3 +246,12 @@ fn distinct_date_ranges_that_share_an_instant_are_not_ordered() {
     assert!(first < later);
     assert!(later > first);
 }
+
+#[test]
+fn json_is_recognized_after_whitespace() {
+    let json = r#"{"op": "=", "args": [{"property": "a"}, 1]}"#;
+    for whitespace in [" ", "\n", "\r\n\t"] {
+        let expr: Expr = format!("{whitespace}{json}").parse().unwrap();
+        assert_eq!(expr, cql2::parse_json(json).unwrap());
+    }
+}

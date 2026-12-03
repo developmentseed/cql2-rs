@@ -68,3 +68,14 @@ fn sql_is_written_for_the_chosen_database() {
         assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
     }
 }
+
+#[test]
+fn json_is_recognized_after_whitespace() {
+    let output = cql2(&[
+        "-o",
+        "text",
+        "\n {\"op\": \"=\", \"args\": [{\"property\": \"a\"}, 1]}",
+    ]);
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "a = 1\n");
+}
