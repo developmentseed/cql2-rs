@@ -147,6 +147,12 @@ pub enum Error {
     #[error("{0} needs an array, a property or a function call as each operand")]
     NotAnArray(String),
 
+    /// A NUL character in a name or a text value of a filter.
+    ///
+    /// PostgreSQL can't hold one in text, so it would fail there with a confusing error.
+    #[error("a name or text value holds a NUL character, which SQL can't hold")]
+    NulCharacter,
+
     /// [json_dotpath::Error]
     #[error(transparent)]
     JsonDotpath(#[from] json_dotpath::Error),

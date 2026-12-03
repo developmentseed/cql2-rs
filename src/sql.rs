@@ -102,6 +102,14 @@ fn args2ast(args: &[Box<Expr>]) -> Result<Vec<SqlExpr>, Error> {
         .collect::<Result<Vec<_>, _>>()
 }
 
+/// A text value from the filter, as a SQL literal. A NUL character in it is refused.
+fn filter_text(value: &str) -> Result<SqlExpr, Error> {
+    if value.contains('\0') {
+        return Err(Error::NulCharacter);
+    }
+    Ok(lit_expr(value))
+}
+
 /// What an operator's SQL rendering requires of its operand count.
 enum Arity {
     /// The rendering indexes exactly this many operands.
@@ -244,7 +252,7 @@ fn lit_or_prop_to_ts(arg: &Expr, unbounded: &str) -> Result<SqlExpr, Error> {
     Ok(match arg {
         Expr::Property { property } => ident(property)?,
         Expr::Literal(v) => cast(
-            lit_expr(if v == ".." { unbounded } else { v }),
+            filter_text(if v == ".." { unbounded } else { v })?,
             Timestamp(None, TimezoneInfo::WithTimeZone),
         ),
         _ => return Err(Error::OperationError()),
@@ -254,7 +262,7 @@ fn lit_or_prop_to_ts(arg: &Expr, unbounded: &str) -> Result<SqlExpr, Error> {
 fn lit_or_prop_to_date(arg: &Expr) -> Result<SqlExpr, Error> {
     Ok(match arg {
         Expr::Property { property } => ident(property)?,
-        Expr::Literal(v) => cast(lit_expr(v), Date),
+        Expr::Literal(v) => cast(filter_text(v)?, Date),
         _ => return Err(Error::OperationError()),
     })
 }
@@ -468,6 +476,9 @@ fn ident_inner(property: &str) -> Result<Ident, Error> {
     if property.is_empty() {
         return Err(Error::EmptySqlIdentifier);
     }
+    if property.contains('\0') {
+        return Err(Error::NulCharacter);
+    }
     let p = quote_identifier(property);
     Ok(if p.starts_with('"') && p.ends_with('"') {
         Ident::with_quote('"', p[1..p.len() - 1].to_string())
@@ -486,7 +497,7 @@ impl ToSqlAst for Expr {
         Ok(match self {
             Expr::Bool(v) => ValExpr(Value::Boolean(*v).into()),
             Expr::Float(v) => float_expr(v),
-            Expr::Literal(v) => lit_expr(v),
+            Expr::Literal(v) => filter_text(v)?,
             Expr::Date { ref date } => lit_or_prop_to_date(date.as_ref())?,
             // An instant has no distinguishable open end, so which sentinel `".."` stands for is
             // arbitrary here: `TIMESTAMP('..')` renders as `CAST('infinity' AS TIMESTAMP WITH TIME
@@ -729,6 +740,22 @@ mod tests {
         ] {
             let expr: Expr = filter.parse().unwrap();
             assert_eq!(expr.to_sql().unwrap(), sql);
+        }
+    }
+
+    #[test]
+    fn a_nul_character_is_refused() {
+        for json in [
+            r#"{"op": "=", "args": [{"property": "name"}, "a\u0000b"]}"#,
+            r#"{"op": "=", "args": [{"property": "na\u0000me"}, "a"]}"#,
+            r#"{"op": "t_after", "args": [{"property": "d"}, {"date": "2020\u0000"}]}"#,
+            r#"{"op": "t_during", "args": [{"property": "d"}, {"interval": ["2020\u0000", ".."]}]}"#,
+        ] {
+            let expr = crate::parse_json(json).unwrap();
+            assert!(
+                matches!(expr.to_sql(), Err(crate::Error::NulCharacter)),
+                "{json}"
+            );
         }
     }
 }
