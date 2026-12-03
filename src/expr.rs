@@ -449,7 +449,7 @@ fn array_op(left: Expr, right: Expr, op: &str) -> Result<Expr, Error> {
 /// A defined operator has semantics this crate knows, which is what lets NULL be propagated
 /// through it. A function name is the author's, so what it does with a NULL argument is unknown
 /// and the call is left for the caller to evaluate.
-fn is_defined_operator(op: &str) -> bool {
+pub(crate) fn is_defined_operator(op: &str) -> bool {
     canonical_ops().any(|known| known == op)
 }
 

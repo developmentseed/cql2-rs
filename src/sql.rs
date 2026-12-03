@@ -192,6 +192,23 @@ fn binop(op: BinaryOperator, args: Vec<SqlExpr>) -> SqlExpr {
     cmp(left, op, right)
 }
 
+/// Refuses an operand of an array function that can never be an array.
+///
+/// CQL2 allows an array, a property or a function call there, and all three are written without
+/// parentheses. Anything else, such as `id = 1 OR tags`, could never be true, and written without
+/// parentheses it would also take the conditions around it apart.
+fn check_array_operand(op: &str, arg: &Expr) -> Result<(), Error> {
+    match arg {
+        Expr::Array(_) | Expr::Property { .. } => Ok(()),
+        Expr::Operation { op: name, .. }
+            if !crate::expr::is_defined_operator(&crate::expr::canonical_op(name)) =>
+        {
+            Ok(())
+        }
+        _ => Err(Error::NotAnArray(op.to_string())),
+    }
+}
+
 /// Array equality, as the *set* comparison the evaluator makes it.
 ///
 /// `array_op` compares two arrays as sets: it collects each into a `HashSet`, so neither the order
@@ -522,6 +539,11 @@ impl ToSqlAst for Expr {
                         expected,
                     });
                 }
+                if crate::expr::ARRAYOPS.contains(&op_str) {
+                    for arg in args {
+                        check_array_operand(op_str, arg)?;
+                    }
+                }
                 match op_str {
                     "isNull" => SqlExpr::IsNull(Box::new(a[0].clone())),
                     "not" => notop(a[0].clone()),
@@ -682,5 +704,31 @@ mod tests {
         // setting off, `'\'` would start an escape and the string would not end there.
         let expr: Expr = "name LIKE 'a%'".parse().unwrap();
         assert_eq!(expr.to_sql().unwrap(), r"name LIKE 'a%' ESCAPE E'\\'");
+    }
+
+    #[test]
+    fn an_array_function_refuses_an_operand_that_cannot_be_an_array() {
+        for filter in [
+            "c = 'mine' AND a_contains(id = 1 OR tags, tags2)",
+            "a_equals(a_equals(x, y), z)",
+            "a_overlaps(tags, 1 + 2)",
+            "a_contains(tags, NULL)",
+            "a_contains(tags, POINT(0 0))",
+            "a_contains(tags, TIMESTAMP('2020-01-01T00:00:00Z'))",
+        ] {
+            let expr: Expr = filter.parse().unwrap();
+            assert!(expr.to_sql().is_err(), "{filter}");
+        }
+        for (filter, sql) in [
+            ("a_contains(tags, ('x', 'y'))", "tags @> ARRAY['x', 'y']"),
+            ("a_overlaps(tags, tags2)", "tags && tags2"),
+            (
+                "a_contains(split(tags), ('x'))",
+                "split(tags) @> ARRAY['x']",
+            ),
+        ] {
+            let expr: Expr = filter.parse().unwrap();
+            assert_eq!(expr.to_sql().unwrap(), sql);
+        }
     }
 }

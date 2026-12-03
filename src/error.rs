@@ -140,6 +140,13 @@ pub enum Error {
     #[error("{0} has no cql2-text spelling: cql2-text has no literal for an infinity or a NaN")]
     NonFiniteNumber(f64),
 
+    /// An operand of an array function that can never be an array.
+    ///
+    /// CQL2 allows an array, a property or a function call there. Anything else, such as the
+    /// `id = 1 OR tags` in `a_contains(id = 1 OR tags, tags2)`, makes a filter that can't be true.
+    #[error("{0} needs an array, a property or a function call as each operand")]
+    NotAnArray(String),
+
     /// [json_dotpath::Error]
     #[error(transparent)]
     JsonDotpath(#[from] json_dotpath::Error),
