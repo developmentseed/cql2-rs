@@ -139,7 +139,9 @@ class Expr:
         """
 
     def to_sql(self) -> str:
-        r"""Converts this cql2 expression to a SQL query.
+        r"""Converts this cql2 expression to a SQL query, for PostgreSQL.
+
+        `ACCENTI` needs PostgreSQL's `unaccent` extension.
 
         Returns:
             str: The SQL query

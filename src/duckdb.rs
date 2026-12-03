@@ -1,5 +1,8 @@
 use crate::{sql::func, Error, Expr, ToSqlAst};
-use sqlparser::ast::{visit_expressions_mut, Expr as SqlExpr};
+use sqlparser::ast::{
+    visit_expressions_mut, Expr as SqlExpr, Function, FunctionArg, FunctionArgExpr,
+    FunctionArguments, Ident, ObjectName,
+};
 use std::ops::ControlFlow;
 
 /// A DuckDB list predicate, named by a literal.
@@ -65,6 +68,10 @@ impl ToDuckSQL for Expr {
                     }
                     _ => {}
                 }
+            } else if let SqlExpr::Function(function) = expr {
+                if function.name.to_string() == "unaccent" {
+                    function.name = ObjectName::from(Ident::new("strip_accents"));
+                }
             }
             ControlFlow::<()>::Continue(())
         });
@@ -88,5 +95,11 @@ mod tests {
     fn test_array_ops() {
         let expr: Expr = "a_contains(foo, bar)".parse().unwrap();
         assert_eq!(expr.to_ducksql().unwrap(), "list_has_all(foo, bar)");
+    }
+
+    #[test]
+    fn accenti_uses_duckdbs_function() {
+        let expr: Expr = "ACCENTI(foo) = 'Zoe'".parse().unwrap();
+        assert_eq!(expr.to_ducksql().unwrap(), "strip_accents(foo) = 'Zoe'");
     }
 }

@@ -10,9 +10,11 @@ use sqlparser::ast::{
 
 /// Trait for converting expressions to SQLParser AST nodes.
 pub trait ToSqlAst {
-    /// Converts this expression to SQLParser AST.
+    /// Converts this expression to SQLParser AST, for PostgreSQL.
     fn to_sql_ast(&self) -> Result<SqlExpr, Error>;
-    /// Converts the expression to a SQL string.
+    /// Converts the expression to a SQL string, for PostgreSQL.
+    ///
+    /// `ACCENTI` needs PostgreSQL's `unaccent` extension.
     fn to_sql(&self) -> Result<String, Error>;
 }
 
@@ -560,7 +562,7 @@ impl ToSqlAst for Expr {
                             any: false,
                         }
                     }
-                    "accenti" => func("strip_accents", a)?,
+                    "accenti" => func("unaccent", a)?,
                     "casei" => func("lower", a)?,
                     "and" => chainop(BinaryOperator::And, a)?,
                     "or" => chainop(BinaryOperator::Or, a)?,
