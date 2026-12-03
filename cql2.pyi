@@ -63,7 +63,8 @@ class Expr:
         """A CQL2 expression.
 
         The cql2 can either be a cql2-text string, a cql2-json string, or a
-        cql2-json dictionary.
+        cql2-json dictionary. In a dictionary, a `datetime` is read as a
+        timestamp, in UTC when it has no timezone, and a `date` as a date.
 
         Args:
             cql2 (str | dict[str, Any]): The input CQL2

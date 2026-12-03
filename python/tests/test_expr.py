@@ -1,4 +1,5 @@
 import json
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -200,3 +201,18 @@ def test_a_dict_nests_only_as_deep_as_cql2_json() -> None:
         mapping = {"op": "not", "args": [mapping]}
     with pytest.raises(Exception, match="recursion limit exceeded"):
         cql2.Expr(mapping)
+
+
+def test_a_dict_holds_datetimes_and_dates() -> None:
+    def equals(value: Any) -> cql2.Expr:
+        return cql2.Expr({"op": "=", "args": [{"property": "d"}, value]})
+
+    instant = cql2.Expr("d = TIMESTAMP('2020-01-01T00:00:00Z')")
+    assert equals(datetime(2020, 1, 1, tzinfo=timezone.utc)) == instant
+    two_hours_east = timezone(timedelta(hours=2))
+    assert equals(datetime(2020, 1, 1, 2, tzinfo=two_hours_east)) == instant
+    assert equals(date(2020, 1, 1)) == cql2.Expr("d = DATE('2020-01-01')")
+    # CQL2 timestamps are in UTC.
+    assert equals(datetime(2020, 1, 1)) == instant
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        equals(object())

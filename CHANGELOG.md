@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Python: `Expr.to_ducksql`. (`python/src/lib.rs`)
 - CLI: `--output-format ducksql`. (`cli/src/lib.rs`)
+- Python: a dict given to `Expr` can hold a `datetime`, read as a timestamp in UTC, and a `date`. A `datetime` without a timezone is UTC, as CQL2 timestamps are. (`python/src/lib.rs`)
 
 ### Fixed
 
