@@ -215,6 +215,23 @@ fn like_and_array_functions_select_the_same_rows_in_postgis() {
         let expected: Vec<String> = expected.iter().map(i64::to_string).collect();
         assert_eq!(ids, Ok(expected.join(" ")), "{query}");
     }
+
+    // With `standard_conforming_strings` off, PostgreSQL reads a backslash in a plain string as
+    // the start of an escape, so the patterns must select the same rows that way too.
+    let setting = "SELECT set_config('standard_conforming_strings', 'off', false)".to_string();
+    let nonstandard: Vec<String> = std::iter::once(setting)
+        .chain(queries[..LIKE_CASES.len()].iter().cloned())
+        .collect();
+    let results = postgis::select(&nonstandard);
+    assert_eq!(results[0], Ok("off".to_string()));
+    for ((query, expected), ids) in LIKE_CASES.iter().zip(&results[1..]) {
+        let expected: Vec<String> = expected.iter().map(i64::to_string).collect();
+        assert_eq!(
+            ids,
+            &Ok(expected.join(" ")),
+            "{query} with standard_conforming_strings off"
+        );
+    }
 }
 
 /// Numbers that SQL has no literal for, which `1 / 0` and `0 / 0` reduce to.

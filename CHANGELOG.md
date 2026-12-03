@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `to_sql` writes `ACCENTI` as `unaccent`, which needs PostgreSQL's `unaccent` extension, instead of DuckDB's `strip_accents`. For DuckDB, use `to_ducksql`. (`src/sql.rs`)
 - `A_OVERLAPS` is written as `&&` instead of `@@`, which PostgreSQL refuses for arrays ([#249](https://github.com/developmentseed/cql2-rs/issues/249)). In PostgreSQL, array functions still fail when the column's type isn't the literal's, such as a `bigint[]` column and `(1, 2)`. (`src/sql.rs`)
 - Infinity and NaN are cast to `DOUBLE PRECISION` instead of `DOUBLE`, a type PostgreSQL doesn't have. (`src/sql.rs`)
+- `LIKE` writes its escape as `E'\\'`, which PostgreSQL also reads correctly with `standard_conforming_strings` off. (`src/sql.rs`)
 - A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
 
 ### Other

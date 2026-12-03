@@ -552,9 +552,7 @@ impl ToSqlAst for Expr {
                             // what the evaluator escapes with and what PostgreSQL defaults to;
                             // DuckDB has no default at all, so without this `'item\_1'` matches
                             // `item_1` here and a disjoint set of rows there.
-                            escape_char: Some(Box::new(ValExpr(
-                                Value::SingleQuotedString(LIKE_ESCAPE.to_string()).into(),
-                            ))),
+                            escape_char: Some(Box::new(lit_expr(&LIKE_ESCAPE.to_string()))),
                             negated: false,
                             any: false,
                         }
@@ -676,5 +674,13 @@ mod tests {
     fn a_overlaps_is_postgresqls_operator() {
         let expr: Expr = "a_overlaps(foo, bar)".parse().unwrap();
         assert_eq!(expr.to_sql().unwrap(), "foo && bar");
+    }
+
+    #[test]
+    fn like_states_its_escape_as_an_escape_string() {
+        // `E'\\'` is one backslash whatever `standard_conforming_strings` is set to. With the
+        // setting off, `'\'` would start an escape and the string would not end there.
+        let expr: Expr = "name LIKE 'a%'".parse().unwrap();
+        assert_eq!(expr.to_sql().unwrap(), r"name LIKE 'a%' ESCAPE E'\\'");
     }
 }
