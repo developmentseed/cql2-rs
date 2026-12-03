@@ -491,11 +491,11 @@ fn negative_number_literal() {
     assert_eq!(expr.to_text().unwrap(), "-1 * foo");
 }
 
-/// The relations of a geometry collection of mixed dimensions, as GEOS (PostGIS) computes them:
+/// The relations of a collection holding a line and a polygon, as GEOS (PostGIS) computes them:
 /// the line meets the box only at its corner (2 2), so the two touch and do not overlap.
 #[test]
-#[ignore = "geo 0.33 computes the wrong DE-9IM matrix for collections of mixed dimension"]
-fn mixed_dimension_collections_relate_as_in_geos() {
+#[ignore = "geo 0.34 computes the wrong DE-9IM matrix for a collection holding a line and a polygon"]
+fn a_collection_of_a_line_and_a_polygon_relates_as_in_geos() {
     let collection = "GEOMETRYCOLLECTION(LINESTRING(0 0,3 3),POLYGON((0 0,1 0,1 1,0 1,0 0)))";
     let square = "POLYGON((2 0,4 0,4 2,2 2,2 0))";
     for (op, expected) in [
@@ -511,4 +511,68 @@ fn mixed_dimension_collections_relate_as_in_geos() {
         let expr: Expr = format!("{op}({collection}, {square})").parse().unwrap();
         assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(expected), "{op}");
     }
+}
+
+#[test]
+fn a_function_this_crate_does_not_define_is_not_folded_over_null() {
+    // The function may accept NULL, so its result is unknown.
+    let expr: Expr = serde_json::from_value(json!({"op": "myfunction", "args": [null]})).unwrap();
+    assert_eq!(expr.clone().reduce(None).unwrap(), expr);
+}
+
+/// A timestamp or date literal can be on either side of a comparison: `literal < property` is
+/// `property > literal`.
+#[test]
+fn a_temporal_literal_compares_the_same_on_either_side() {
+    let item = json!({"properties": {"ts": "2020-01-02T00:00:00Z", "d": "2020-01-02"}});
+    // A property, and literals earlier than, equal to and later than its value.
+    let literals = [
+        (
+            "ts",
+            [
+                "TIMESTAMP('2020-01-01T00:00:00Z')",
+                "TIMESTAMP('2020-01-02T00:00:00Z')",
+                "TIMESTAMP('2020-01-03T00:00:00Z')",
+            ],
+        ),
+        (
+            "d",
+            [
+                "DATE('2020-01-01')",
+                "DATE('2020-01-02')",
+                "DATE('2020-01-03')",
+            ],
+        ),
+    ];
+    // An operator, the same one with its sides swapped, and its answer for each literal.
+    let operators = [
+        ("=", "=", [false, true, false]),
+        ("<>", "<>", [true, false, true]),
+        ("<", ">", [true, false, false]),
+        ("<=", ">=", [true, true, false]),
+        (">", "<", [false, false, true]),
+        (">=", "<=", [false, true, true]),
+    ];
+    for (property, literals) in literals {
+        for (op, flipped, answers) in operators {
+            for (literal, expected) in literals.iter().zip(answers) {
+                for text in [
+                    format!("{literal} {op} {property}"),
+                    format!("{property} {flipped} {literal}"),
+                ] {
+                    let expr: Expr = text.parse().unwrap();
+                    assert_eq!(expr.matches(Some(&item)).unwrap(), expected, "{text}");
+                }
+            }
+        }
+    }
+}
+
+/// A comparison with NULL is NULL, which is not a match.
+#[test]
+#[ignore = "a JSON null property is left unreduced, so `matches` returns an error"]
+fn a_comparison_with_a_null_property_is_not_a_match() {
+    let expr: Expr = "x = 1".parse().unwrap();
+    let item = json!({"properties": {"x": null}});
+    assert!(!expr.matches(Some(&item)).unwrap());
 }

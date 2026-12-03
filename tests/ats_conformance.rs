@@ -10,6 +10,8 @@
 //! `tests/operators_tests.txt`, whose queries run against `tests/cql2testdata.ndjson` and are
 //! cross-checked against DuckDB. `every_ats_operator_is_evaluated` ties the two together, so no
 //! operator the specification names is left checked for syntax alone.
+//!
+//! `tests/ogc_test_data.rs` checks the counts the ATS gives for OGC's own data.
 
 use cql2::{Expr, ToSqlAst, Validator};
 use serde_json::Value;

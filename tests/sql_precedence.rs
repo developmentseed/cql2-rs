@@ -568,3 +568,46 @@ fn non_finite_numbers_render_as_the_values_they_name() {
         assert_eq!(actual, expected, "{source} rendered as {sql}");
     }
 }
+
+#[test]
+fn a_string_ending_in_a_backslash_is_an_escape_string_in_sql() {
+    // With `standard_conforming_strings` off, PostgreSQL reads `\'` as an escaped quote, so `'x\'`
+    // has no end. `E'x\\'` is the same string with the setting on or off.
+    let expr: Expr = serde_json::from_value(serde_json::json!(
+        {"op": "=", "args": [{"property": "a"}, "x\\"]}
+    ))
+    .unwrap();
+    assert_eq!(expr.to_sql().unwrap(), r"a = E'x\\'");
+}
+
+/// A property name survives SQL generation as the column it names, whatever it contains.
+///
+/// The generated SQL runs against a table whose only column has that name.
+#[test]
+fn property_names_survive_sql_generation() {
+    // Each name, and its column in SQL written by hand: inside double quotes, `"` is doubled.
+    const NAMES: [(&str, &str); 8] = [
+        (r#"a"b"#, r#""a""b""#),
+        (r#"a""b"#, r#""a""""b""#),
+        (r"a\", r#""a\""#),
+        (r#"a\"b"#, r#""a\""b""#),
+        (r#"x" OR 1=1 --"#, r#""x"" OR 1=1 --""#),
+        ("Mixed Case", r#""Mixed Case""#),
+        ("select", r#""select""#),
+        ("ünï", r#""ünï""#),
+    ];
+
+    let connection = duckdb::Connection::open_in_memory().expect("in-memory duckdb");
+    for (name, column) in NAMES {
+        let expr: Expr = serde_json::from_value(serde_json::json!(
+            {"op": "=", "args": [{"property": name}, 1]}
+        ))
+        .unwrap();
+        let sql = expr.to_ducksql().expect("expression renders as SQL");
+        let query = format!("SELECT count(*) FROM (VALUES (1), (2)) t({column}) WHERE {sql}");
+        let count: i64 = connection
+            .query_row(&query, [], |row| row.get(0))
+            .unwrap_or_else(|e| panic!("{query}: {e}"));
+        assert_eq!(count, 1, "{query}");
+    }
+}
