@@ -55,6 +55,12 @@ def test_to_sql(example01_text: str) -> None:
     assert sql == "\"landsat:scene_id\" = 'LC82030282019133LGN00'"
 
 
+def test_to_sql_names_each_database_function() -> None:
+    expr = cql2.Expr("ACCENTI(name) = 'Zoe'")
+    assert expr.to_sql() == "unaccent(name) = 'Zoe'"
+    assert expr.to_ducksql() == "strip_accents(name) = 'Zoe'"
+
+
 def test_validate() -> None:
     expr = cql2.Expr(
         {

@@ -56,3 +56,15 @@ fn filter_prints_only_the_matching_items() {
         .collect();
     assert_eq!(lines, [json!({"properties": {"a": 1}})]);
 }
+
+#[test]
+fn sql_is_written_for_the_chosen_database() {
+    for (format, expected) in [
+        ("sql", "unaccent(name) = 'Zoe'\n"),
+        ("ducksql", "strip_accents(name) = 'Zoe'\n"),
+    ] {
+        let output = cql2(&["-o", format, "ACCENTI(name) = 'Zoe'"]);
+        assert!(output.status.success(), "{format}");
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
+    }
+}

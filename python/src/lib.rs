@@ -1,5 +1,5 @@
 #![allow(clippy::result_large_err)]
-use ::cql2::ToSqlAst;
+use ::cql2::{ToDuckSQL, ToSqlAst};
 use pyo3::{
     create_exception,
     exceptions::{PyException, PyIOError, PyValueError},
@@ -112,6 +112,10 @@ impl Expr {
 
     fn to_sql(&self) -> Result<String> {
         self.0.to_sql().map_err(Error::from)
+    }
+
+    fn to_ducksql(&self) -> Result<String> {
+        self.0.to_ducksql().map_err(Error::from)
     }
 
     fn __add__(&self, rhs: &Expr) -> Result<Expr> {

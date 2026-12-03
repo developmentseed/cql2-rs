@@ -153,6 +153,20 @@ class Expr:
             '"landsat:scene_id" = \'LC82030282019133LGN00\''
         """
 
+    def to_ducksql(self) -> str:
+        r"""Converts this cql2 expression to a SQL query, for DuckDB with its spatial extension.
+
+        WARNING: This is an experimental feature subject to change!
+
+        Returns:
+            str: The SQL query
+
+        Examples:
+            >>> from cql2 import Expr
+            >>> Expr("ACCENTI(name) = 'Zoe'").to_ducksql()
+            "strip_accents(name) = 'Zoe'"
+        """
+
     def __add__(self, other: Expr) -> Expr:
         """Combines two cql2 expressions using the AND operator.
 

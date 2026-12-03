@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Result};
 use clap::{ArgAction, Parser, ValueEnum};
-use cql2::{Expr, ToSqlAst, Validator};
+use cql2::{Expr, ToDuckSQL, ToSqlAst, Validator};
 use std::io::Read;
 
 /// The CQL2 command-line interface.
@@ -67,8 +67,11 @@ enum OutputFormat {
     /// cql2-text
     Text,
 
-    /// SQL
+    /// SQL for PostgreSQL
     Sql,
+
+    /// SQL for DuckDB with its spatial extension (experimental, subject to change)
+    Ducksql,
 }
 
 impl Cli {
@@ -177,6 +180,7 @@ impl Cli {
                 // once for every format by the `println!()` below.
                 print!("{}", sql_ast);
             }
+            OutputFormat::Ducksql => print!("{}", expr.to_ducksql()?),
         }
         println!();
         Ok(())

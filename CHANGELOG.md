@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Breaking:** `DateRange` and `Error::ParseTimestamp` use jiff 1.x. (`Cargo.toml`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
 
+### Added
+
+- Python: `Expr.to_ducksql`. (`python/src/lib.rs`)
+- CLI: `--output-format ducksql`. (`cli/src/lib.rs`)
+
 ### Fixed
 
 - `to_sql` writes `ACCENTI` as `unaccent`, which needs PostgreSQL's `unaccent` extension, instead of DuckDB's `strip_accents`. For DuckDB, use `to_ducksql`. (`src/sql.rs`)
