@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/developmentseed/cql2-rs/compare/cql2-cli-v0.6.1...cql2-cli-v0.6.2) - 2026-12-04
+
+### Other
+
+- Add OGC sample data, CLI and edge case tests ([#295](https://github.com/developmentseed/cql2-rs/pull/295))
+- Upgrade dependencies ([#281](https://github.com/developmentseed/cql2-rs/pull/281))
+
 ## [0.6.1](https://github.com/developmentseed/cql2-rs/compare/cql2-cli-v0.6.0...cql2-cli-v0.6.1) - 2026-11-02
 
 ### Other
