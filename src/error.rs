@@ -128,6 +128,10 @@ pub enum Error {
     #[error("a GEOMETRYCOLLECTION cannot contain another GEOMETRYCOLLECTION: CQL2 admits only POINT, LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING and MULTIPOLYGON as members")]
     NestedGeometryCollection,
 
+    /// An expression nests deeper than [crate::MAX_NESTING] levels.
+    #[error("the expression nests deeper than {0} levels")]
+    NestingTooDeep(usize),
+
     /// A number with no cql2-text spelling.
     ///
     /// cql2-text has no literal for an infinity or a NaN, and `f64::to_string` writes them as the
@@ -136,9 +140,22 @@ pub enum Error {
     /// reachable from an expression that parsed — `1 / 0` reduces to an infinity and `0 / 0` to a
     /// NaN — and there is nothing correct to emit for them, so rendering one is an error.
     ///
-    /// SQL is not affected: `to_sql` writes them as `CAST('Infinity' AS DOUBLE)` and friends.
+    /// SQL is not affected: `to_sql` writes them as `CAST('Infinity' AS DOUBLE PRECISION)` and friends.
     #[error("{0} has no cql2-text spelling: cql2-text has no literal for an infinity or a NaN")]
     NonFiniteNumber(f64),
+
+    /// An operand of an array function that can never be an array.
+    ///
+    /// CQL2 allows an array, a property or a function call there. Anything else, such as the
+    /// `id = 1 OR tags` in `a_contains(id = 1 OR tags, tags2)`, makes a filter that can't be true.
+    #[error("{0} needs an array, a property or a function call as each operand")]
+    NotAnArray(String),
+
+    /// A NUL character in a name or a text value of a filter.
+    ///
+    /// PostgreSQL can't hold one in text, so it would fail there with a confusing error.
+    #[error("a name or text value holds a NUL character, which SQL can't hold")]
+    NulCharacter,
 
     /// [json_dotpath::Error]
     #[error(transparent)]

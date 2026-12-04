@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+#
+# Runs the PostGIS tests in a throwaway container. The container has no network, and the tests run
+# psql inside it, so they can't reach any other PostgreSQL.
+
+set -e
+
+# C.utf8 orders text by bytes and lowers all of Unicode, as the evaluator does.
+container="$(docker run --rm -d --network none \
+    -e POSTGRES_HOST_AUTH_METHOD=trust \
+    -e POSTGRES_INITDB_ARGS=--locale=C.utf8 \
+    postgis/postgis:18-3.6)"
+trap 'docker rm -f "$container" > /dev/null' EXIT
+
+# The server starts twice, and only the second one accepts TCP connections.
+tries=0
+until docker exec "$container" pg_isready -q -h 127.0.0.1 -U postgres; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || { docker logs "$container"; exit 1; }
+    sleep 1
+done
+
+docker exec "$container" psql -XqU postgres -c "CREATE EXTENSION unaccent"
+
+POSTGIS_CONTAINER="$container" cargo test -p cql2 --tests postgis -- --ignored

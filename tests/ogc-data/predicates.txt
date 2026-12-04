@@ -7,8 +7,8 @@
 #
 # MODIFICATIONS, not approved or adopted by OGC: the tables are written as text, one row per line,
 # and AsciiDoc escaping is removed. Predicates and expected values are otherwise unedited. A row that
-# does not get OGC's count has a note added by this project at its end, " # <engine>: <cause>", where
-# <engine> is evaluator, DuckDB or both.
+# does not get OGC's count has a note added by this project at its end, " # <engines>: <cause>", where
+# <engines> lists evaluator, DuckDB or PostgreSQL. "; " separates two causes.
 #
 # A table starts with "== <test id> (<table caption>)" and a header line naming its columns.
 # Cells are separated by " | ".
@@ -156,10 +156,10 @@ ne_110m_populated_places_simple | name IN ('Kiev','kobenhavn','Berlin','athens',
 ne_110m_populated_places_simple | name NOT IN ('Kiev','kobenhavn','Berlin','athens','foo') | 241
 ne_110m_populated_places_simple | pop_other in (1038288,1611692,3013258,3013257,3013259) | 3
 ne_110m_populated_places_simple | pop_other not in (1038288,1611692,3013258,3013257,3013259) | 240
-ne_110m_populated_places_simple | "date" in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 2 # evaluator: IN compares cql2-text, so a string never equals a DATE
-ne_110m_populated_places_simple | "date" not in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 1 # evaluator: IN compares cql2-text, so a string never equals a DATE
-ne_110m_populated_places_simple | start in (TIMESTAMP('2022-04-16T10:13:19Z')) | 1 # evaluator: IN compares cql2-text, so a string never equals a TIMESTAMP
-ne_110m_populated_places_simple | start not in (TIMESTAMP('2022-04-16T10:13:19Z')) | 2 # evaluator: IN compares cql2-text, so a string never equals a TIMESTAMP
+ne_110m_populated_places_simple | "date" in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 2
+ne_110m_populated_places_simple | "date" not in (DATE('2021-04-16'),DATE('2022-04-16'),DATE('2022-04-18')) | 1
+ne_110m_populated_places_simple | start in (TIMESTAMP('2022-04-16T10:13:19Z')) | 1
+ne_110m_populated_places_simple | start not in (TIMESTAMP('2022-04-16T10:13:19Z')) | 2
 ne_110m_populated_places_simple | boolean in (true) | 2
 ne_110m_populated_places_simple | boolean not in (false) | 2
 
@@ -174,7 +174,7 @@ n/a | ne_110m_populated_places_simple | CASEI(name)=casei('KØBENHAVN') | 1
 Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('B_r%') | 3
 Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('b_r%') | 3
 Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) LIKE casei('B_R%') | 3
-Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) IN (casei('Kiev'), casei('kobenhavn'), casei('Berlin'), casei('athens'), casei('foo')) | 3 # evaluator: the expressions in the IN list are not evaluated
+Advanced Comparison Operators | ne_110m_populated_places_simple | CASEI(name) IN (casei('Kiev'), casei('kobenhavn'), casei('Berlin'), casei('athens'), casei('foo')) | 3
 
 == /conf/accent-insensitive-comparison/test-data (Table 11. Predicates and expected results)
 Dependency | Data Source | Predicate | Expected number of items
@@ -185,15 +185,15 @@ Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(na
 Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('chisinau')) | 1
 Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('CHISINAU')) | 1
 Case-insensitive Comparison | ne_110m_populated_places_simple | ACCENTI(CASEI(name))=accenti(casei('CHIȘINĂU')) | 1
-Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(name) LIKE accenti('Ch%') | 2 # both: the data gives 3, see opengeospatial/ogcapi-features#1011
-Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('Chiș%')) | 2 # both: the data gives 1, see opengeospatial/ogcapi-features#1011
-Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('cHis%')) | 2 # both: the data gives 1, see opengeospatial/ogcapi-features#1011
-Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) IN (accenti(casei('Kiev')), accenti(casei('chișinău')), accenti(casei('Berlin')), accenti(casei('athens')), accenti(casei('foo'))) | 4 # evaluator: the expressions in the IN list are not evaluated
+Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(name) LIKE accenti('Ch%') | 2 # evaluator, DuckDB, PostgreSQL: the data gives 3, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('Chiș%')) | 2 # evaluator, DuckDB, PostgreSQL: the data gives 1, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) LIKE accenti(casei('cHis%')) | 2 # evaluator, DuckDB, PostgreSQL: the data gives 1, see opengeospatial/ogcapi-features#1011
+Case-insensitive Comparison, Advanced Comparison Operators | ne_110m_populated_places_simple | ACCENTI(CASEI(name)) IN (accenti(casei('Kiev')), accenti(casei('chișinău')), accenti(casei('Berlin')), accenti(casei('athens')), accenti(casei('foo'))) | 4
 
 == /conf/basic-spatial-functions/test-data (Table 12. Predicates and expected results)
 Data Source | Predicate | Expected number of items
 ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) | 8
-ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(150,-90,-150,90)) | 10 # both: a BBOX that crosses the antimeridian is not split there
+ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(150,-90,-150,90)) | 10 # evaluator, DuckDB, PostgreSQL: a BBOX that crosses the antimeridian is not split there
 ne_110m_admin_0_countries | S_INTERSECTS(geom,POINT(7.02 49.92)) | 1
 ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) and S_INTERSECTS(geom,BBOX(5,50,10,60)) | 3
 ne_110m_admin_0_countries | S_INTERSECTS(geom,BBOX(0,40,10,50)) and not S_INTERSECTS(geom,BBOX(5,50,10,60)) | 5
@@ -245,7 +245,7 @@ Data Source | Predicate | Expected number of items
 ne_110m_populated_places_simple | t_after("date",date('2022-04-16')) | 1
 ne_110m_populated_places_simple | t_before("date",date('2022-04-16')) | 1
 ne_110m_populated_places_simple | t_disjoint("date",date('2022-04-16')) | 2
-ne_110m_populated_places_simple | t_equals("date",date('2022-04-16')) | 1 # DuckDB: the property must equal both the start and the end of the day
+ne_110m_populated_places_simple | t_equals("date",date('2022-04-16')) | 1 # DuckDB, PostgreSQL: the property must equal both the start and the end of the day
 ne_110m_populated_places_simple | t_intersects("date",date('2022-04-16')) | 1
 ne_110m_populated_places_simple | t_after("date",interval('2022-01-01','2022-12-31')) | 1
 ne_110m_populated_places_simple | t_before("date",interval('2022-01-01','2022-12-31')) | 1
@@ -316,7 +316,7 @@ Advanced Comparison Operators | ne_110m_populated_places_simple | 'København' N
 Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other between pop_min and pop_max | 94
 Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not between pop_min and pop_max | 149
 Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(BBOX(0,40,10,50),geom) | 8
-Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(BBOX(150,-90,-150,90),geom) | 10 # both: a BBOX that crosses the antimeridian is not split there
+Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(BBOX(150,-90,-150,90),geom) | 10 # evaluator, DuckDB, PostgreSQL: a BBOX that crosses the antimeridian is not split there
 Basic Spatial Functions | ne_110m_admin_0_countries | S_INTERSECTS(POINT(7.02 49.92),geom) | 1
 Basic Spatial Functions | ne_110m_populated_places_simple | S_INTERSECTS(BBOX(0,40,10,50),geom) | 7
 Basic Spatial Functions | ne_110m_rivers_lake_centerlines | S_INTERSECTS(BBOX(-180,-90,0,90),geom) | 4
@@ -349,7 +349,7 @@ Spatial Functions | ne_110m_admin_0_countries | S_OVERLAPS(BBOX(-180,-90,0,90),g
 Temporal Functions | ne_110m_populated_places_simple | t_after(date('2022-04-16'),"date") | 1
 Temporal Functions | ne_110m_populated_places_simple | t_before(date('2022-04-16'),"date") | 1
 Temporal Functions | ne_110m_populated_places_simple | t_disjoint(date('2022-04-16'),"date") | 2
-Temporal Functions | ne_110m_populated_places_simple | t_equals(date('2022-04-16'),"date") | 1 # DuckDB: the property must equal both the start and the end of the day
+Temporal Functions | ne_110m_populated_places_simple | t_equals(date('2022-04-16'),"date") | 1 # DuckDB, PostgreSQL: the property must equal both the start and the end of the day
 Temporal Functions | ne_110m_populated_places_simple | t_intersects(date('2022-04-16'),"date") | 1
 Temporal Functions | ne_110m_populated_places_simple | t_after(interval('2022-01-01','2022-12-31'),"date") | 1
 Temporal Functions | ne_110m_populated_places_simple | t_before(interval('2022-01-01','2022-12-31'),"date") | 1
@@ -388,13 +388,13 @@ Dependency | Data Source | Predicate | Expected number of items
 n/a | ne_110m_populated_places_simple | pop_other=1038280+8 | 1
 n/a | ne_110m_populated_places_simple | pop_other>=1038290-2*2^0 | 123
 n/a | ne_110m_populated_places_simple | pop_other>1038290-20/10 | 122
-n/a | ne_110m_populated_places_simple | pop_other>1038290-21 div 10 | 122 # DuckDB: there is no div() function
+n/a | ne_110m_populated_places_simple | pop_other>1038290-21 div 10 | 122
 n/a | ne_110m_populated_places_simple | pop_other>1038290-5%2 | 122
 n/a | ne_110m_populated_places_simple | pop_other<=1038200+8*11 | 121
 n/a | ne_110m_populated_places_simple | pop_other<1038280+2^3 | 120
 n/a | ne_110m_populated_places_simple | pop_other<>1038290-2^1 | 242
 Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other between 4000000/4 and (3*(900000+100000)) | 75
 Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not between 4000000/4 and (3*(900000+100000)) | 168
-Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 3 # evaluator: the expressions in the IN list are not evaluated
-Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 240 # evaluator: the expressions in the IN list are not evaluated
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 3
+Advanced Comparison Operators | ne_110m_populated_places_simple | pop_other not in (1000000+38288,1000000+600000+11692,3*1000000+13258,3*1000000+13257,30*100000+13259) | 240
 Property-Property Comparisons | ne_110m_populated_places_simple | 1038280+8=pop_other | 1

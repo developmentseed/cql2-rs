@@ -110,7 +110,7 @@ In                        =  { NotFlag? ~ ^"in" }
 ExprAtomValue             = _{ UnaryNot* ~ AtomicExpr ~ (IsNullPostfix | BetweenPostfix)? }
 UnaryNot                  = @{ NotFlag }
 IsNullPostfix             =  { ^"is" ~ NotFlag? ~ ^"null" }
-AtomicExpr                = _{ Literal | Function | Identifier | ExpressionInParentheses | Array }
+AtomicExpr                = _{ Literal | Function | Identifier | Parenthesized }
 // `DECIMAL` matches an integer with no fractional part, so it subsumes a bare integer alternative:
 // anything `Integer` would match here, `DECIMAL` already matched.
 Literal                   = _{ GEOMETRY | True | False | Null | Double | DECIMAL | SingleQuotedString }
@@ -123,5 +123,7 @@ Integer                   = @{ ("+" | "-")? ~ ASCII_DIGIT+ }
 SingleQuotedString        = @{ "'" ~ ("''" | (!"'" ~ ANY))* ~ "'" }
 FunctionArgs              = _{ (Expr ~ ("," ~ Expr)*)? }
 Function                  =  { Identifier ~ LPAREN ~ FunctionArgs ~ RPAREN }
-ExpressionInParentheses   =  { "(" ~ Expr ~ ")" }
-Array = { "(" ~ Expr ~ ("," ~ Expr)* ~ ")" }
+// A grouping `(a)` and a list `(a, b)` are one rule, told apart by how many items they hold. As two
+// rules that start alike, a failure inside would be parsed once for each, and twice more for each
+// level of parentheses around it.
+Parenthesized             =  { "(" ~ Expr ~ ("," ~ Expr)* ~ ")" }

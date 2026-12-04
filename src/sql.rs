@@ -10,9 +10,11 @@ use sqlparser::ast::{
 
 /// Trait for converting expressions to SQLParser AST nodes.
 pub trait ToSqlAst {
-    /// Converts this expression to SQLParser AST.
+    /// Converts this expression to SQLParser AST, for PostgreSQL.
     fn to_sql_ast(&self) -> Result<SqlExpr, Error>;
-    /// Converts the expression to a SQL string.
+    /// Converts the expression to a SQL string, for PostgreSQL.
+    ///
+    /// `ACCENTI` needs PostgreSQL's `unaccent` extension.
     fn to_sql(&self) -> Result<String, Error>;
 }
 
@@ -91,16 +93,21 @@ fn float_expr(value: &f64) -> SqlExpr {
     } else {
         "-Infinity"
     };
-    cast(
-        lit_expr(name),
-        sqlparser::ast::DataType::Double(sqlparser::ast::ExactNumberInfo::None),
-    )
+    cast(lit_expr(name), sqlparser::ast::DataType::DoublePrecision)
 }
 
 fn args2ast(args: &[Box<Expr>]) -> Result<Vec<SqlExpr>, Error> {
     args.iter()
         .map(|arg| arg.to_sql_ast())
         .collect::<Result<Vec<_>, _>>()
+}
+
+/// A text value from the filter, as a SQL literal. A NUL character in it is refused.
+fn filter_text(value: &str) -> Result<SqlExpr, Error> {
+    if value.contains('\0') {
+        return Err(Error::NulCharacter);
+    }
+    Ok(lit_expr(value))
 }
 
 /// What an operator's SQL rendering requires of its operand count.
@@ -145,7 +152,7 @@ fn sql_arity(op: &str) -> Arity {
 ///
 /// The opposite case is *not* handled here: `a_contains`, `a_containedBy`, `a_overlaps` and
 /// `a_equals` are function calls in cql2-text — ATOM, requiring nothing of their operands — but
-/// render as the infix `@>`, `<@`, `@@` and, for `a_equals`, a conjunction of two `@>`. Their
+/// render as the infix `@>`, `<@`, `&&` and, for `a_equals`, a conjunction of two `@>`. Their
 /// operands are therefore never parenthesized, which is sound only because what an array predicate
 /// takes as an operand (an array, a property, a function call) is itself an atom. The `a_equals`
 /// rendering wraps itself in parentheses for the same reason the `t_*` renderings do: it is a
@@ -193,6 +200,23 @@ fn binop(op: BinaryOperator, args: Vec<SqlExpr>) -> SqlExpr {
     cmp(left, op, right)
 }
 
+/// Refuses an operand of an array function that can never be an array.
+///
+/// CQL2 allows an array, a property or a function call there, and all three are written without
+/// parentheses. Anything else, such as `id = 1 OR tags`, could never be true, and written without
+/// parentheses it would also take the conditions around it apart.
+fn check_array_operand(op: &str, arg: &Expr) -> Result<(), Error> {
+    match arg {
+        Expr::Array(_) | Expr::Property { .. } => Ok(()),
+        Expr::Operation { op: name, .. }
+            if !crate::expr::is_defined_operator(&crate::expr::canonical_op(name)) =>
+        {
+            Ok(())
+        }
+        _ => Err(Error::NotAnArray(op.to_string())),
+    }
+}
+
 /// Array equality, as the *set* comparison the evaluator makes it.
 ///
 /// `array_op` compares two arrays as sets: it collects each into a `HashSet`, so neither the order
@@ -228,7 +252,7 @@ fn lit_or_prop_to_ts(arg: &Expr, unbounded: &str) -> Result<SqlExpr, Error> {
     Ok(match arg {
         Expr::Property { property } => ident(property)?,
         Expr::Literal(v) => cast(
-            lit_expr(if v == ".." { unbounded } else { v }),
+            filter_text(if v == ".." { unbounded } else { v })?,
             Timestamp(None, TimezoneInfo::WithTimeZone),
         ),
         _ => return Err(Error::OperationError()),
@@ -238,7 +262,7 @@ fn lit_or_prop_to_ts(arg: &Expr, unbounded: &str) -> Result<SqlExpr, Error> {
 fn lit_or_prop_to_date(arg: &Expr) -> Result<SqlExpr, Error> {
     Ok(match arg {
         Expr::Property { property } => ident(property)?,
-        Expr::Literal(v) => cast(lit_expr(v), Date),
+        Expr::Literal(v) => cast(filter_text(v)?, Date),
         _ => return Err(Error::OperationError()),
     })
 }
@@ -452,6 +476,9 @@ fn ident_inner(property: &str) -> Result<Ident, Error> {
     if property.is_empty() {
         return Err(Error::EmptySqlIdentifier);
     }
+    if property.contains('\0') {
+        return Err(Error::NulCharacter);
+    }
     let p = quote_identifier(property);
     Ok(if p.starts_with('"') && p.ends_with('"') {
         Ident::with_quote('"', p[1..p.len() - 1].to_string())
@@ -470,7 +497,7 @@ impl ToSqlAst for Expr {
         Ok(match self {
             Expr::Bool(v) => ValExpr(Value::Boolean(*v).into()),
             Expr::Float(v) => float_expr(v),
-            Expr::Literal(v) => lit_expr(v),
+            Expr::Literal(v) => filter_text(v)?,
             Expr::Date { ref date } => lit_or_prop_to_date(date.as_ref())?,
             // An instant has no distinguishable open end, so which sentinel `".."` stands for is
             // arbitrary here: `TIMESTAMP('..')` renders as `CAST('infinity' AS TIMESTAMP WITH TIME
@@ -523,6 +550,11 @@ impl ToSqlAst for Expr {
                         expected,
                     });
                 }
+                if crate::expr::ARRAYOPS.contains(&op_str) {
+                    for arg in args {
+                        check_array_operand(op_str, arg)?;
+                    }
+                }
                 match op_str {
                     "isNull" => SqlExpr::IsNull(Box::new(a[0].clone())),
                     "not" => notop(a[0].clone()),
@@ -553,14 +585,12 @@ impl ToSqlAst for Expr {
                             // what the evaluator escapes with and what PostgreSQL defaults to;
                             // DuckDB has no default at all, so without this `'item\_1'` matches
                             // `item_1` here and a disjoint set of rows there.
-                            escape_char: Some(Box::new(ValExpr(
-                                Value::SingleQuotedString(LIKE_ESCAPE.to_string()).into(),
-                            ))),
+                            escape_char: Some(Box::new(lit_expr(&LIKE_ESCAPE.to_string()))),
                             negated: false,
                             any: false,
                         }
                     }
-                    "accenti" => func("strip_accents", a)?,
+                    "accenti" => func("unaccent", a)?,
                     "casei" => func("lower", a)?,
                     "and" => chainop(BinaryOperator::And, a)?,
                     "or" => chainop(BinaryOperator::Or, a)?,
@@ -587,7 +617,7 @@ impl ToSqlAst for Expr {
                     "s_disjoint" => func("st_disjoint", a)?,
                     "a_contains" => binop(BinaryOperator::AtArrow, a),
                     "a_containedBy" => binop(BinaryOperator::ArrowAt, a),
-                    "a_overlaps" => binop(BinaryOperator::AtAt, a),
+                    "a_overlaps" => binop(BinaryOperator::PGOverlap, a),
                     name if crate::expr::TEMPORALOPS.contains(&name) => temporal_sql(name, args)?,
                     _ => func(&canonical, a)?,
                 }
@@ -663,13 +693,69 @@ mod tests {
             (f64::NAN, "NaN"),
         ] {
             let sql = Expr::Float(value).to_sql().expect("renders as SQL");
-            assert_eq!(sql, format!("CAST('{name}' AS DOUBLE)"));
+            assert_eq!(sql, format!("CAST('{name}' AS DOUBLE PRECISION)"));
         }
         // Reachable from an expression that parsed: division by zero reduces to an infinity.
         let divided: Expr = "1 / 0".parse().unwrap();
         assert_eq!(
             divided.reduce(None).unwrap().to_sql().expect("renders"),
-            "CAST('Infinity' AS DOUBLE)"
+            "CAST('Infinity' AS DOUBLE PRECISION)"
         );
+    }
+
+    #[test]
+    fn a_overlaps_is_postgresqls_operator() {
+        let expr: Expr = "a_overlaps(foo, bar)".parse().unwrap();
+        assert_eq!(expr.to_sql().unwrap(), "foo && bar");
+    }
+
+    #[test]
+    fn like_states_its_escape_as_an_escape_string() {
+        // `E'\\'` is one backslash whatever `standard_conforming_strings` is set to. With the
+        // setting off, `'\'` would start an escape and the string would not end there.
+        let expr: Expr = "name LIKE 'a%'".parse().unwrap();
+        assert_eq!(expr.to_sql().unwrap(), r"name LIKE 'a%' ESCAPE E'\\'");
+    }
+
+    #[test]
+    fn an_array_function_refuses_an_operand_that_cannot_be_an_array() {
+        for filter in [
+            "c = 'mine' AND a_contains(id = 1 OR tags, tags2)",
+            "a_equals(a_equals(x, y), z)",
+            "a_overlaps(tags, 1 + 2)",
+            "a_contains(tags, NULL)",
+            "a_contains(tags, POINT(0 0))",
+            "a_contains(tags, TIMESTAMP('2020-01-01T00:00:00Z'))",
+        ] {
+            let expr: Expr = filter.parse().unwrap();
+            assert!(expr.to_sql().is_err(), "{filter}");
+        }
+        for (filter, sql) in [
+            ("a_contains(tags, ('x', 'y'))", "tags @> ARRAY['x', 'y']"),
+            ("a_overlaps(tags, tags2)", "tags && tags2"),
+            (
+                "a_contains(split(tags), ('x'))",
+                "split(tags) @> ARRAY['x']",
+            ),
+        ] {
+            let expr: Expr = filter.parse().unwrap();
+            assert_eq!(expr.to_sql().unwrap(), sql);
+        }
+    }
+
+    #[test]
+    fn a_nul_character_is_refused() {
+        for json in [
+            r#"{"op": "=", "args": [{"property": "name"}, "a\u0000b"]}"#,
+            r#"{"op": "=", "args": [{"property": "na\u0000me"}, "a"]}"#,
+            r#"{"op": "t_after", "args": [{"property": "d"}, {"date": "2020\u0000"}]}"#,
+            r#"{"op": "t_during", "args": [{"property": "d"}, {"interval": ["2020\u0000", ".."]}]}"#,
+        ] {
+            let expr = crate::parse_json(json).unwrap();
+            assert!(
+                matches!(expr.to_sql(), Err(crate::Error::NulCharacter)),
+                "{json}"
+            );
+        }
     }
 }

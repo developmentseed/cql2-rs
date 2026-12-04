@@ -1,4 +1,5 @@
 import json
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +54,12 @@ def test_to_text(example01_json: dict[str, Any]) -> None:
 def test_to_sql(example01_text: str) -> None:
     sql = cql2.Expr(example01_text).to_sql()
     assert sql == "\"landsat:scene_id\" = 'LC82030282019133LGN00'"
+
+
+def test_to_sql_names_each_database_function() -> None:
+    expr = cql2.Expr("ACCENTI(name) = 'Zoe'")
+    assert expr.to_sql() == "unaccent(name) = 'Zoe'"
+    assert expr.to_ducksql() == "strip_accents(name) = 'Zoe'"
 
 
 def test_validate() -> None:
@@ -170,3 +177,42 @@ def test_reduce() -> None:
 def test_parse_file_errors(fixtures: Path) -> None:
     with pytest.raises(OSError):
         cql2.parse_file(fixtures / "missing.txt")
+
+
+def test_a_filter_nests_at_most_64_levels() -> None:
+    # `NOT` around `true` is two levels, and each `NOT` is one more.
+    deepest = cql2.Expr("NOT " * 63 + "true")
+    for output in (
+        deepest.to_text,
+        deepest.to_json,
+        deepest.to_sql,
+        deepest.to_ducksql,
+    ):
+        output()
+    with pytest.raises(ValueError, match="nests deeper than 64 levels"):
+        cql2.Expr("NOT " * 64 + "true")
+    with pytest.raises(ValueError, match="nests deeper than 64 levels"):
+        cql2.Expr("(" * 10_000 + "a = 1" + ")" * 10_000)
+
+
+def test_a_dict_nests_only_as_deep_as_cql2_json() -> None:
+    mapping: dict[str, Any] = {"op": "=", "args": [{"property": "a"}, 1]}
+    for _ in range(100):
+        mapping = {"op": "not", "args": [mapping]}
+    with pytest.raises(Exception, match="recursion limit exceeded"):
+        cql2.Expr(mapping)
+
+
+def test_a_dict_holds_datetimes_and_dates() -> None:
+    def equals(value: Any) -> cql2.Expr:
+        return cql2.Expr({"op": "=", "args": [{"property": "d"}, value]})
+
+    instant = cql2.Expr("d = TIMESTAMP('2020-01-01T00:00:00Z')")
+    assert equals(datetime(2020, 1, 1, tzinfo=timezone.utc)) == instant
+    two_hours_east = timezone(timedelta(hours=2))
+    assert equals(datetime(2020, 1, 1, 2, tzinfo=two_hours_east)) == instant
+    assert equals(date(2020, 1, 1)) == cql2.Expr("d = DATE('2020-01-01')")
+    # CQL2 timestamps are in UTC.
+    assert equals(datetime(2020, 1, 1)) == instant
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        equals(object())

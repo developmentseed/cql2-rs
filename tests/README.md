@@ -46,12 +46,12 @@ comparisons of `/conf/property-property/comparison-value-value`, which are also 
 Abstract Test Suite's test-data tests and the combinations table of `/conf/basic-cql2/logical`,
 from OGC's `cql2/standard/annex_ats_*.adoc` at tag `cql2-1.0.0` (commit
 `5788bf0dabd8fb4ffdeb4aefea547d308843aeb1`). `ogc_test_data.rs` runs each predicate against its
-data source, in the evaluator and in DuckDB, and checks the count OGC gives.
+data source, in the evaluator, in DuckDB and in PostgreSQL, and checks the count OGC gives.
 
 The data sources are the layers of `ogc-data/ne110m4cql2.gpkg`, OGC's GeoPackage from
 `cql2/standard/data` at the same commit, unmodified. DuckDB reads it with its spatial extension,
 and the evaluator gets the same rows as JSON.
 
-A row that does not get OGC's count ends in a marker, ` # <engine>: <cause>`, where the engine is
-`evaluator`, `DuckDB` or `both`. The test fails if a marked row starts getting OGC's count, so remove
+A row that does not get OGC's count ends in a marker, ` # <engines>: <cause>`, where the engines are
+`evaluator`, `DuckDB` or `PostgreSQL`. The test fails if a marked row starts getting OGC's count, so remove
 its marker when that happens.

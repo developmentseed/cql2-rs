@@ -18,8 +18,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Breaking:** `DateRange` and `Error::ParseTimestamp` use jiff 1.x. (`Cargo.toml`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
 
+### Added
+
+- Python: `Expr.to_ducksql`. (`python/src/lib.rs`)
+- CLI: `--output-format ducksql`. (`cli/src/lib.rs`)
+- Python: a dict given to `Expr` can hold a `datetime`, read as a timestamp in UTC, and a `date`. A `datetime` without a timezone is UTC, as CQL2 timestamps are. (`python/src/lib.rs`)
+
 ### Fixed
 
+- `to_sql` writes `ACCENTI` as `unaccent`, which needs PostgreSQL's `unaccent` extension, instead of DuckDB's `strip_accents`. For DuckDB, use `to_ducksql`. (`src/sql.rs`)
+- `A_OVERLAPS` is written as `&&` instead of `@@`, which PostgreSQL refuses for arrays ([#249](https://github.com/developmentseed/cql2-rs/issues/249)). In PostgreSQL, array functions still fail when the column's type isn't the literal's, such as a `bigint[]` column and `(1, 2)`. (`src/sql.rs`)
+- Infinity and NaN are cast to `DOUBLE PRECISION` instead of `DOUBLE`, a type PostgreSQL doesn't have. (`src/sql.rs`)
+- `LIKE` writes its escape as `E'\\'`, which PostgreSQL also reads correctly with `standard_conforming_strings` off. (`src/sql.rs`)
+- An array function with an operand that can't be an array, such as `a_contains(id = 1 OR tags, tags2)`, is an error in `to_sql` and `to_ducksql`. It was written without parentheses, so it changed the conditions around it. (`src/sql.rs`, `src/error.rs`)
+- `reduce` and `matches` evaluate the values in an `IN` list and compare them as `=` does, so `"date" IN (DATE('2021-04-16'))` can match. `1 IN ('1')` is no longer false but left unreduced, like `1 = '1'`. (`src/expr.rs`)
+- `reduce` evaluates the elements of a list: `(1 + 2)` becomes `(3)`. (`src/expr.rs`)
+- `to_ducksql` writes `div` as `trunc(a / b)`, because DuckDB has no `div` function. (`src/duckdb.rs`)
+- A NUL character in a name or a text value is an error in `to_sql` and `to_ducksql`, instead of SQL that PostgreSQL refuses. (`src/sql.rs`, `src/error.rs`)
+- JavaScript: `new Expr` accepts a cql2-json object, instead of failing with "memory access out of bounds". (`wasm/src/lib.rs`)
+- cql2-json is recognized after leading whitespace. (`src/expr.rs`, `cli/src/lib.rs`)
+- A filter that nests deeper than 64 levels is the new `Error::NestingTooDeep`, a `ValueError` in Python, instead of a crash. `cql2::MAX_NESTING` is the limit, and a chain of `AND` or `OR` counts as one level. (`src/parser.rs`, `src/expr.rs`, `src/error.rs`, `python/src/lib.rs`)
+- A mistake inside parentheses in cql2-text fails at once. Inside 22 levels it took 9 seconds, twice as long for each level more. (`src/cql2.pest`)
+- Python `Expr(dict)` and JavaScript `new Expr(object)` read the filter as JSON text, so one nested too deep is an error instead of a crash. (`python/src/lib.rs`, `wasm/src/lib.rs`)
+- `reduce` leaves a long `+`, `-`, `*`, `/` or `%` chain with an unknown operand as written, instead of crashing from 1,000 operands. (`src/expr.rs`)
 - A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
 
 ### Other
@@ -28,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The DuckDB tests find the downloaded libduckdb when cargo's `build-dir` is outside `target/`. (`scripts/duckdb-runner`)
 - Added tests of the public API, more of OGC's Abstract Test Suite, and the Python, WebAssembly and JavaScript bindings. (`tests/`, `python/tests/`, `wasm/tests/`)
 - Added benchmarks; run them with `cargo bench`. (`benches/cql2.rs`)
+- Our SQL is tested in PostGIS; run `scripts/test-postgis`, which needs Docker. (`scripts/test-postgis`, `tests/postgis/`)
 - Added tests against OGC's sample data and expected counts, and tests of the CLI. (`tests/`, `cli/tests/`)
 - Excluded files the crate doesn't need from the published package. (`Cargo.toml`)
 

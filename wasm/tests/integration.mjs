@@ -289,6 +289,51 @@ await (async () => {
   await test("to_ducksql() converts expression to DuckDB SQL", () => {
     assert.equal(new Expr("a_contains(foo, bar)").to_ducksql(), "list_has_all(foo, bar)");
   });
+
+  await test("new Expr() reads an object as parseJson() reads its JSON", () => {
+    for (const cql2 of [
+      { op: ">", args: [{ property: "value" }, 100] },
+      { op: "and", args: [
+        { op: "s_intersects", args: [{ property: "geometry" }, { type: "Point", coordinates: [1.5, 2] }] },
+        { op: "t_after", args: [{ property: "datetime" }, { timestamp: "2020-01-01T00:00:00Z" }] },
+        { op: "in", args: [{ property: "name" }, ["a", "b"]] },
+        { op: "s_within", args: [{ property: "geometry" }, { bbox: [0, 0, 10, 10] }] },
+      ] },
+    ]) {
+      assert.ok(new Expr(cql2).equals(parseJson(JSON.stringify(cql2))));
+    }
+  });
+
+  await test("new Expr() throws an ordinary Error for anything else", () => {
+    for (const value of [undefined, null, 5, true, {}, { op: 1 }]) {
+      assert.throws(() => new Expr(value), { name: "Error" });
+    }
+  });
+
+  await test("new Expr() reads cql2-json after whitespace", () => {
+    assert.equal(new Expr('\n {"op":">","args":[{"property":"value"},100]}').to_text(), "value > 100");
+  });
+
+  await test("a filter 64 levels deep works in every output", () => {
+    // `a = a` is two levels, and each `=` in the chain is one more.
+    for (const source of ["NOT ".repeat(63) + "true", Array(64).fill("a").join(" = ")]) {
+      const expr = new Expr(source);
+      for (const output of [expr.to_text, expr.to_json, expr.to_sql, expr.to_ducksql]) {
+        output.call(expr);
+      }
+      expr.reduce(undefined);
+    }
+  });
+
+  await test("a filter nested deeper than 64 levels is refused", () => {
+    assert.throws(() => new Expr("NOT ".repeat(64) + "true"), /nests deeper than 64 levels/);
+    assert.throws(() => new Expr("(".repeat(10000) + "a = 1" + ")".repeat(10000)), /nests deeper/);
+    let object = { op: "=", args: [{ property: "a" }, 1] };
+    for (let i = 0; i < 10000; i++) {
+      object = { op: "not", args: [object] };
+    }
+    assert.throws(() => new Expr(object), { name: "Error" });
+  });
 })();
 
 // Print summary
