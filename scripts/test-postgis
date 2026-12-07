@@ -6,7 +6,7 @@
 set -e
 
 # C.utf8 orders text by bytes and lowers all of Unicode, as the evaluator does.
-container="$(docker run --rm -d --network none \
+container="$(docker run --rm -d --network none --platform linux/amd64 \
     -e POSTGRES_HOST_AUTH_METHOD=trust \
     -e POSTGRES_INITDB_ARGS=--locale=C.utf8 \
     postgis/postgis:18-3.6)"
