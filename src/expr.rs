@@ -84,6 +84,28 @@ fn canonical_ops() -> impl Iterator<Item = &'static str> {
     .flat_map(|ops| ops.iter().copied())
 }
 
+/// How many levels an expression may nest, in cql2-text and cql2-json alike.
+///
+/// Reading, writing and evaluating an expression recurse once for each level, so the limit keeps a
+/// filter from running out of stack. A value is one level and each operation around it is one more.
+/// A chain of `AND` or `OR`, such as `a AND b AND c`, is one operation.
+///
+/// The length of a filter isn't limited. Limit it where requests arrive, as HTTP servers do.
+pub const MAX_NESTING: usize = 64;
+
+/// How many levels `expr` nests, as [MAX_NESTING] counts them.
+pub(crate) fn depth(expr: &Expr) -> usize {
+    let children: Vec<&Expr> = match expr {
+        Expr::Operation { args: items, .. }
+        | Expr::Interval { interval: items }
+        | Expr::BBox { bbox: items }
+        | Expr::Array(items) => items.iter().map(Box::as_ref).collect(),
+        Expr::Timestamp { timestamp: item } | Expr::Date { date: item } => vec![item.as_ref()],
+        _ => Vec::new(),
+    };
+    1 + children.into_iter().map(depth).max().unwrap_or(0)
+}
+
 /// Puts an expression into the crate's canonical form.
 ///
 /// Both encodings run through this, so cql2-text and cql2-json describe the same expression
@@ -296,7 +318,11 @@ impl<'de> Deserialize<'de> for Expr {
         // As above: the derived inherent function. Nested expressions come back through this impl,
         // so they are already normalized; `normalize` is idempotent, so the outer pass is free to
         // run over them again.
-        Expr::deserialize(deserializer).map(normalize)
+        let expr = Expr::deserialize(deserializer).map(normalize)?;
+        if depth(&expr) > MAX_NESTING {
+            return Err(serde::de::Error::custom(Error::NestingTooDeep(MAX_NESTING)));
+        }
+        Ok(expr)
     }
 }
 
@@ -449,7 +475,7 @@ fn array_op(left: Expr, right: Expr, op: &str) -> Result<Expr, Error> {
 /// A defined operator has semantics this crate knows, which is what lets NULL be propagated
 /// through it. A function name is the author's, so what it does with a NULL argument is unknown
 /// and the call is left for the caller to evaluate.
-fn is_defined_operator(op: &str) -> bool {
+pub(crate) fn is_defined_operator(op: &str) -> bool {
     canonical_ops().any(|known| known == op)
 }
 
@@ -531,6 +557,11 @@ impl Expr {
                     interval: vec![Box::new(start), Box::new(end)],
                 })
             }
+            Expr::Array(elements) => elements
+                .into_iter()
+                .map(|element| element.reduce(j).map(Box::new))
+                .collect::<Result<_, _>>()
+                .map(Expr::Array),
             Expr::Operation { op, args } => {
                 // Dispatch below matches canonical spellings, and an expression left unfolded keeps
                 // the name it came in with.
@@ -699,6 +730,10 @@ impl Expr {
                     let mut operands = args.iter().map(|arg| arg.as_ref().clone());
                     let first = operands.next().expect("length checked above");
                     let folded = operands.try_fold(first, |left, right| {
+                        // No operand is NULL, so once the result is unknown it stays unknown.
+                        if is_unknown(&left) {
+                            return Ok(left);
+                        }
                         Expr::Operation {
                             op: op.clone(),
                             args: vec![Box::new(left), Box::new(right)],
@@ -707,9 +742,10 @@ impl Expr {
                     })?;
                     // A chain that did not fold all the way keeps the flat shape it came in with,
                     // rather than the half-folded nest the fold left behind.
-                    Ok(match folded {
-                        Expr::Operation { .. } => Expr::Operation { op, args },
-                        value => value,
+                    Ok(if is_unknown(&folded) {
+                        Expr::Operation { op, args }
+                    } else {
+                        folded
                     })
                 } else if args.len() != 2 {
                     Ok(Expr::Operation { op, args })
@@ -805,20 +841,31 @@ impl Expr {
                         } else {
                             Ok(Expr::Operation { op, args })
                         }
-                    } else if op == "in" {
-                        // `x IN (a, b)` is `x = a OR x = b`, so a NULL among the candidates follows
-                        // the same three-valued logic: a match still decides the answer, and
-                        // without one the NULL leaves it unknown rather than false.
-                        let has_null = matches!(&right, Expr::Array(items)
-                            if items.iter().any(|item| matches!(item.as_ref(), Expr::Null)));
-                        let l: String = left.to_text()?;
-                        let r: HashSet<String> = right.try_into()?;
-                        let isin: bool = r.contains(&l);
-                        Ok(match (isin, has_null) {
-                            (true, _) => Expr::Bool(true),
-                            (false, true) => Expr::Null,
-                            (false, false) => Expr::Bool(false),
-                        })
+                    } else if let (true, Expr::Array(candidates)) = (op == "in", &right) {
+                        // `x IN (a, b)` is `x = a OR x = b`, so it is reduced as that: each
+                        // candidate is evaluated and compared by `=`'s own rule, and a NULL among
+                        // them follows the same three-valued logic. If that doesn't decide the
+                        // answer, the `IN` stays as it was written.
+                        let equalities = candidates
+                            .iter()
+                            .map(|candidate| {
+                                Box::new(Expr::Operation {
+                                    op: "=".to_string(),
+                                    args: vec![Box::new(left.clone()), candidate.clone()],
+                                })
+                            })
+                            .collect();
+                        Ok(
+                            match (Expr::Operation {
+                                op: "or".to_string(),
+                                args: equalities,
+                            })
+                            .reduce(j)?
+                            {
+                                decided @ (Expr::Bool(_) | Expr::Null) => decided,
+                                _ => Expr::Operation { op, args },
+                            },
+                        )
                     } else {
                         Ok(Expr::Operation { op, args })
                     }
@@ -1109,7 +1156,7 @@ impl FromStr for Expr {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Expr, Error> {
-        if s.starts_with('{') {
+        if s.trim_start().starts_with('{') {
             crate::parse_json(s).map_err(Error::from)
         } else {
             crate::parse_text(s)

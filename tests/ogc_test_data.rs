@@ -2,10 +2,12 @@
 //!
 //! `tests/ogc-data/predicates.txt` holds OGC's predicates with the number of items each one selects
 //! from OGC's test dataset, `tests/ogc-data/ne110m4cql2.gpkg`. Each predicate is counted over the
-//! items of its data source by the evaluator and by DuckDB running its SQL. Both must get OGC's
-//! count, except on a row marked as a known failure.
+//! items of its data source by the evaluator, and by DuckDB and PostgreSQL running its SQL. All must
+//! get OGC's count, except on a row marked as a known failure.
 
-use cql2::{Expr, ToDuckSQL};
+mod postgis;
+
+use cql2::{Expr, ToDuckSQL, ToSqlAst};
 use duckdb::Connection;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs};
@@ -22,7 +24,7 @@ struct Case {
     source: String,
     predicate: String,
     expected: usize,
-    /// The row's known-failure marker, `<engine>: <cause>`, or empty.
+    /// The row's known-failure markers, `<engines>: <cause>`, or empty.
     known_failure: String,
 }
 
@@ -89,12 +91,14 @@ fn items(conn: &Connection, source: &str) -> duckdb::Result<Vec<Value>> {
 }
 
 /// Fails if an unmarked row does not get OGC's count, or a marked row does.
-fn check(engine: &str, count: impl Fn(&Case) -> Result<usize, String>) {
+fn check(engine: &str, mut count: impl FnMut(&Case) -> Result<usize, String>) {
     let mut problems = Vec::new();
     for case in cases() {
-        let known = ["both", engine]
-            .iter()
-            .any(|e| case.known_failure.starts_with(&format!("{e}: ")));
+        let known = case
+            .known_failure
+            .split("; ")
+            .filter_map(|marker| marker.split_once(": "))
+            .any(|(engines, _)| engines.split(", ").any(|e| e == engine));
         let outcome = count(&case);
         if (outcome == Ok(case.expected)) == known {
             let problem = if known {
@@ -142,6 +146,51 @@ fn ogc_predicates_select_ogc_counts_in_duckdb() -> duckdb::Result<()> {
         let query = format!("SELECT count(*) FROM {} WHERE {sql}", case.source);
         conn.query_row(&query, [], |row| row.get::<_, usize>(0))
             .map_err(|e| format!("{query}: {e}"))
+    });
+    Ok(())
+}
+
+/// Creates a table for each data source in PostgreSQL, from the ones in DuckDB.
+fn create_postgis_tables(conn: &Connection) -> duckdb::Result<()> {
+    for source in SOURCES {
+        let file = format!("{}/{source}.csv", env!("CARGO_TARGET_TMPDIR"));
+        conn.execute_batch(&format!(
+            "COPY (SELECT * REPLACE (ST_AsHexWKB(geom) AS geom) FROM {source}) TO '{file}' (HEADER false)"
+        ))?;
+        let columns: String = conn.query_row(
+            "SELECT string_agg(format('\"{}\" {}', column_name,
+                 CASE WHEN data_type LIKE 'GEOMETRY%' THEN 'geometry'
+                      WHEN data_type = 'DOUBLE' THEN 'double precision'
+                      ELSE data_type END), ', ' ORDER BY column_index)
+             FROM duckdb_columns() WHERE table_name = ?",
+            [source],
+            |row| row.get(0),
+        )?;
+        let rows = fs::read_to_string(&file).expect("DuckDB wrote the file");
+        postgis::execute(&format!(
+            "CREATE TABLE {source} ({columns});\nCOPY {source} FROM stdin (FORMAT csv);\n{rows}\\.\n"
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the PostGIS container of scripts/test-postgis"]
+fn ogc_predicates_select_ogc_counts_in_postgis() -> duckdb::Result<()> {
+    create_postgis_tables(&duckdb_tables()?)?;
+    let queries: Vec<String> = cases()
+        .iter()
+        .map(|case| {
+            let expr: Expr = case.predicate.parse().expect("the predicate parses");
+            let sql = expr.to_sql().expect("the predicate has SQL");
+            format!("SELECT count(*) FROM {} WHERE {sql}", case.source)
+        })
+        .collect();
+    let mut outcomes = postgis::select(&queries).into_iter().zip(&queries);
+    check("PostgreSQL", |_| {
+        let (count, query) = outcomes.next().expect("each case has an outcome");
+        let count = count.map_err(|e| format!("{query}: {e}"))?;
+        Ok(count.parse().expect("the count is a number"))
     });
     Ok(())
 }

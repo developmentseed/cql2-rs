@@ -576,3 +576,36 @@ fn a_comparison_with_a_null_property_is_not_a_match() {
     let item = json!({"properties": {"x": null}});
     assert!(!expr.matches(Some(&item)).unwrap());
 }
+
+/// The candidates of `IN` are evaluated and compared as `=` compares them.
+#[test]
+fn in_evaluates_its_candidates() {
+    for (filter, expected) in [
+        ("3 IN (1 + 2, 5)", true),
+        ("3 IN (1 + 1, 5)", false),
+        ("casei('Kiev') IN (casei('KIEV'))", true),
+        (
+            "DATE('2021-04-16') IN (DATE('2021-04-16'), DATE('2022-04-16'))",
+            true,
+        ),
+        (
+            "TIMESTAMP('2022-04-16T10:13:19Z') IN (TIMESTAMP('2022-04-16T10:13:20Z'))",
+            false,
+        ),
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(expected), "{filter}");
+    }
+}
+
+/// A chain with an unknown operand can't be folded to a number, so it comes back as written, however
+/// long it is.
+#[test]
+fn a_long_chain_with_an_unknown_operand_is_left_as_written() {
+    let operands: Vec<String> = std::iter::once(r#"{"property":"a"}"#.to_string())
+        .chain((0..10_000).map(|i| i.to_string()))
+        .collect();
+    let json = format!(r#"{{"op":"+","args":[{}]}}"#, operands.join(","));
+    let expr: Expr = json.parse().unwrap();
+    assert_eq!(expr.clone().reduce(None).unwrap(), expr);
+}

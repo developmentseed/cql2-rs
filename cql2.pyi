@@ -63,7 +63,8 @@ class Expr:
         """A CQL2 expression.
 
         The cql2 can either be a cql2-text string, a cql2-json string, or a
-        cql2-json dictionary.
+        cql2-json dictionary. In a dictionary, a `datetime` is read as a
+        timestamp, in UTC when it has no timezone, and a `date` as a date.
 
         Args:
             cql2 (str | dict[str, Any]): The input CQL2
@@ -139,7 +140,9 @@ class Expr:
         """
 
     def to_sql(self) -> str:
-        r"""Converts this cql2 expression to a SQL query.
+        r"""Converts this cql2 expression to a SQL query, for PostgreSQL.
+
+        `ACCENTI` needs PostgreSQL's `unaccent` extension.
 
         Returns:
             str: The SQL query
@@ -149,6 +152,20 @@ class Expr:
             >>> expr = Expr("landsat:scene_id = 'LC82030282019133LGN00'")
             >>> expr.to_sql()
             '"landsat:scene_id" = \'LC82030282019133LGN00\''
+        """
+
+    def to_ducksql(self) -> str:
+        r"""Converts this cql2 expression to a SQL query, for DuckDB with its spatial extension.
+
+        WARNING: This is an experimental feature subject to change!
+
+        Returns:
+            str: The SQL query
+
+        Examples:
+            >>> from cql2 import Expr
+            >>> Expr("ACCENTI(name) = 'Zoe'").to_ducksql()
+            "strip_accents(name) = 'Zoe'"
         """
 
     def __add__(self, other: Expr) -> Expr:

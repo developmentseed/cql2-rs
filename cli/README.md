@@ -32,6 +32,13 @@ $ cql2 -o json < examples/text/example01.txt
 {"op":"=","args":[{"property":"landsat:scene_id"},"LC82030282019133LGN00"]}
 ```
 
+Or write SQL, with `-o sql` for PostgreSQL and `-o ducksql` for DuckDB (experimental, subject to change):
+
+```shell
+$ cql2 -o ducksql "ACCENTI(name) = 'Zoe'"
+strip_accents(name) = 'Zoe'
+```
+
 Use `-v` to get detailed validation information:
 
 ```shell

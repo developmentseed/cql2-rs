@@ -19,7 +19,7 @@ expr = parse_file("examples/text/example01.txt")
 
 s = expr.to_text()
 d = expr.to_json()
-sql = expr.to_sql()
+sql = expr.to_sql()  # PostgreSQL; to_ducksql() is for DuckDB
 print("cql2-text:", s)
 print("cql2-json:", d)
 print("SQL:", sql)

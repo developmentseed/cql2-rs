@@ -46,6 +46,8 @@ jobs:
         # only builds `default-members` (`.` and `cli`), which skips the python
         # and wasm crates' test targets.
         run: cargo test --workspace
+      - name: Test in PostGIS
+        run: scripts/test-postgis
   clippy:
     name: Clippy
     runs-on: ubuntu-latest

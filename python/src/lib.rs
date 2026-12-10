@@ -1,8 +1,8 @@
 #![allow(clippy::result_large_err)]
-use ::cql2::ToSqlAst;
+use ::cql2::{ToDuckSQL, ToSqlAst};
 use pyo3::{
     create_exception,
-    exceptions::{PyException, PyIOError, PyValueError},
+    exceptions::{PyException, PyIOError, PyTypeError, PyValueError},
     prelude::*,
     types::PyDict,
 };
@@ -17,6 +17,7 @@ create_exception!(cql2, ParseError, PyException);
 enum Error {
     Cql2(::cql2::Error),
     Pythonize(pythonize::PythonizeError),
+    Python(PyErr),
 }
 
 /// Crate specific result type.
@@ -78,7 +79,15 @@ impl Expr {
         if let Ok(s) = cql2.extract::<&str>() {
             s.parse().map(Expr).map_err(Error::from)
         } else {
-            let expr: ::cql2::Expr = pythonize::depythonize(&cql2)?;
+            // Through JSON text, so a dict nests only as deep as cql2-json may.
+            let py = cql2.py();
+            let options = PyDict::new(py);
+            options.set_item("default", wrap_pyfunction!(timestamp_or_date, py)?)?;
+            let json: String = py
+                .import("json")?
+                .call_method("dumps", (&cql2,), Some(&options))?
+                .extract()?;
+            let expr = ::cql2::parse_json(&json).map_err(::cql2::Error::from)?;
             Ok(Expr(expr))
         }
     }
@@ -114,6 +123,10 @@ impl Expr {
         self.0.to_sql().map_err(Error::from)
     }
 
+    fn to_ducksql(&self) -> Result<String> {
+        self.0.to_ducksql().map_err(Error::from)
+    }
+
     fn __add__(&self, rhs: &Expr) -> Result<Expr> {
         Ok(Expr(self.0.clone() + rhs.0.clone()))
     }
@@ -139,6 +152,7 @@ impl From<Error> for PyErr {
                 InvalidCql2Text(..)
                 | InvalidNumberOfArguments { .. }
                 | MissingArgument(..)
+                | NestingTooDeep(..)
                 | ParseBool(..)
                 | ParseFloat(..)
                 | ParseInt(..) => PyValueError::new_err(error.to_string()),
@@ -146,6 +160,7 @@ impl From<Error> for PyErr {
                 _ => PyException::new_err(error.to_string()),
             },
             Error::Pythonize(error) => error.into(),
+            Error::Python(error) => error,
         }
     }
 }
@@ -160,6 +175,42 @@ impl From<pythonize::PythonizeError> for Error {
     fn from(value: pythonize::PythonizeError) -> Self {
         Error::Pythonize(value)
     }
+}
+
+impl From<PyErr> for Error {
+    fn from(value: PyErr) -> Self {
+        Error::Python(value)
+    }
+}
+
+/// Writes a `datetime` as a cql2-json timestamp in UTC and a `date` as a cql2-json date, for
+/// `json.dumps`, which calls this for each value it can't write itself. CQL2 timestamps are in UTC,
+/// so a `datetime` without a timezone is read as UTC.
+#[pyfunction]
+fn timestamp_or_date<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
+    let py = value.py();
+    let datetime = py.import("datetime")?;
+    let json = PyDict::new(py);
+    // `datetime` is a kind of `date`, so it is asked about first.
+    if value.is_instance(&datetime.getattr("datetime")?)? {
+        let utc = datetime.getattr("timezone")?.getattr("utc")?;
+        let instant = if value.call_method0("utcoffset")?.is_none() {
+            let options = PyDict::new(py);
+            options.set_item("tzinfo", utc)?;
+            value.call_method("replace", (), Some(&options))?
+        } else {
+            value.call_method1("astimezone", (utc,))?
+        };
+        json.set_item("timestamp", instant.call_method0("isoformat")?)?;
+    } else if value.is_instance(&datetime.getattr("date")?)? {
+        json.set_item("date", value.call_method0("isoformat")?)?;
+    } else {
+        return Err(PyTypeError::new_err(format!(
+            "Object of type {} is not JSON serializable",
+            value.get_type().name()?
+        )));
+    }
+    Ok(json.into_any())
 }
 
 #[pyfunction]

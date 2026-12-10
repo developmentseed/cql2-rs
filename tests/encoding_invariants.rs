@@ -72,7 +72,7 @@ const GROUPING_BATTERY: &[&str] = &[
     "1 + 2 > 4",
     "s_intersects(geom, POINT(0 0)) and (b = 1 or c = 2)",
     // Written as function calls in cql2-text but rendered as infix operators in SQL (`@>`, `<@`,
-    // `@@`, `=`), so their grouping is decided by the SQL precedence of those operators.
+    // `&&`, `=`), so their grouping is decided by the SQL precedence of those operators.
     "a_contains(x, (1,2)) and (b = 1 or c = 2)",
     "not a_contains(x, (1,2))",
     "a_contains(x, (1,2)) or b = 1",

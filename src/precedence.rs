@@ -40,7 +40,7 @@ pub(crate) const ATOM: u8 = u8::MAX;
 ///
 /// The array operators are here for the mirror-image reason: `a_contains(x, y)` is a function call
 /// in cql2-text, but renders as the infix `x @> y` in SQL. That stays unambiguous because `@>`, `<@`,
-/// `@@` and `=` all bind more tightly than the boolean and `IS NULL` contexts a predicate can appear
+/// `&&` and `=` all bind more tightly than the boolean and `IS NULL` contexts a predicate can appear
 /// in.
 pub(crate) fn of_op(op: &str) -> u8 {
     match op.to_lowercase().as_str() {
