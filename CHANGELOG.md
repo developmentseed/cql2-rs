@@ -16,6 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Breaking:** `Error::Geozero` uses geozero 0.15. (`Cargo.toml`)
 - **Breaking:** `ToSqlAst::to_sql_ast` returns a sqlparser 0.64 expression. (`src/sql.rs`)
 - **Breaking:** `DateRange` and `Error::ParseTimestamp` use jiff 1.x. (`Cargo.toml`)
+- **Breaking:** Against an item, a property the item doesn't have is NULL, as CQL2 specifies, so `missing = 1` doesn't match instead of giving an error. Without an item, `reduce` leaves properties as they are. (`src/expr.rs`)
+- **Breaking:** A property is looked up under the item's `properties` first, then at the top level, so `type = 'park'` reads the feature's property, not its GeoJSON `type`. (`src/expr.rs`)
+- **Breaking:** In a property name, a dot steps into a nested object or, with a number, an array; `<`, `>` and backslashes have no special meaning. (`src/expr.rs`)
+- **Breaking:** A property whose value is JSON null is NULL, and so is an interval with a NULL end. (`src/expr.rs`)
+- **Breaking:** `filter` returns an error when `matches` would, instead of skipping the item. (`src/expr.rs`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
 
 ### Added

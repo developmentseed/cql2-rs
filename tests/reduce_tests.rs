@@ -189,8 +189,9 @@ fn null_beside_an_unknown_stays_unfolded() {
 
 /// An unresolved operand is not NULL, and must not be folded into one.
 ///
-/// A property the record does not carry cannot be evaluated *here*; the predicate has to keep its
-/// shape so it can be pushed down to a database or evaluated against a record that does carry it.
+/// Without an item, a property cannot be evaluated *here*; the predicate has to keep its shape so
+/// it can be pushed down to a database or evaluated against an item. Against an item that doesn't
+/// have the property, it is NULL, so the item doesn't match, and asking is not an error.
 #[test]
 fn an_unresolved_property_is_not_null() {
     let record = json!({"properties": {"other": 1}});
@@ -201,7 +202,7 @@ fn an_unresolved_property_is_not_null() {
         "missing + 1 = 2",
     ] {
         let expr: Expr = source.parse().unwrap();
-        let reduced = expr.clone().reduce(Some(&record)).expect("reduces");
+        let reduced = expr.clone().reduce(None).expect("reduces");
         assert!(
             matches!(reduced, Expr::Operation { .. }),
             "{source} folded to {reduced:?} instead of staying unfolded"
@@ -212,6 +213,118 @@ fn an_unresolved_property_is_not_null() {
             .unwrap()
             .is_empty());
     }
+}
+
+/// Without an item, AND and OR keep their unknown operands: once each, without a TRUE that AND
+/// ignores, and with the FALSE that OR keeps.
+#[test]
+fn connectives_keep_unknown_operands_without_an_item() {
+    for (filter, expected) in [
+        ("a and b and c and a and a", "a and b and c"),
+        ("false or c=3 or c=3", "c=3 or false"),
+        ("true and c=3", "c=3"),
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        let expected: Expr = expected.parse().unwrap();
+        assert_eq!(expr.reduce(None).unwrap(), expected, "{filter}");
+    }
+}
+
+/// CQL2 reads a property the item doesn't have as NULL, so a comparison with it reduces to NULL, is
+/// not a match, and asking is not an error (21-065r2, "or `NULL` if unset").
+#[test]
+fn a_missing_property_is_null_when_matching() {
+    let item = json!({"properties": {"other": 1}});
+    for (filter, reduced, expected) in [
+        ("missing = 1", Expr::Null, false),
+        ("NOT (missing = 1)", Expr::Null, false),
+        ("missing IS NULL", Expr::Bool(true), true),
+        ("missing = 1 OR other = 1", Expr::Bool(true), true),
+        (
+            "t_intersects(interval(missing, '..'), interval('2020-01-01', '2021-01-01'))",
+            Expr::Null,
+            false,
+        ),
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(
+            expr.clone().reduce(Some(&item)).unwrap(),
+            reduced,
+            "{filter}"
+        );
+        assert_eq!(
+            expr.clone().matches(Some(&item)).unwrap(),
+            expected,
+            "{filter}"
+        );
+        assert_eq!(
+            expr.filter(std::slice::from_ref(&item)).unwrap().len(),
+            usize::from(expected),
+            "{filter}"
+        );
+    }
+}
+
+/// A name is looked up under `properties` first, then among the item's own members, so a feature's
+/// GeoJSON `type` doesn't hide a property called `type`, and `id` still works.
+#[test]
+fn properties_are_looked_up_before_the_items_own_members() {
+    let item = json!({"type": "Feature", "id": "x1", "properties": {"type": "park"}});
+    for filter in ["type = 'park'", "id = 'x1'"] {
+        let expr: Expr = filter.parse().unwrap();
+        assert!(expr.matches(Some(&item)).unwrap(), "{filter}");
+    }
+    // A property that is there with a JSON null is NULL, not the item's own member.
+    let item = json!({"type": "Feature", "properties": {"type": null}});
+    let expr: Expr = "type IS NULL".parse().unwrap();
+    assert!(expr.matches(Some(&item)).unwrap());
+}
+
+/// A dot in a name steps into an object, or by number into an array. Nothing else in a name is
+/// special: `<`, `>` and a backslash are plain characters, which these keys don't have.
+#[test]
+fn dot_paths_step_into_objects_and_arrays() {
+    let item = json!({"properties": {"a": {"b": 1}, "bands": [10, 20, 30], "c.d": 2}});
+    for (property, value, expected) in [
+        ("a.b", 1, true),
+        ("bands.0", 10, true),
+        ("bands.<", 10, false),
+        ("bands.>", 30, false),
+        ("c\\\\.d", 2, false),
+    ] {
+        let filter = format!(r#"{{"op":"=","args":[{{"property":"{property}"}},{value}]}}"#);
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(expr.matches(Some(&item)).unwrap(), expected, "{property}");
+    }
+}
+
+/// An interval with a NULL end is unknown, so a temporal predicate over it is NULL, as CQL2 says of
+/// a NULL operand; under NOT it stays NULL rather than turning true.
+#[test]
+fn an_interval_with_a_null_end_is_unknown() {
+    let item = json!({"properties": {"start": "2020-06-01T00:00:00Z", "end": null}});
+    for filter in [
+        "t_intersects(interval(start, end), interval('2020-01-01', '2021-01-01'))",
+        "NOT t_intersects(interval(start, end), interval('2020-01-01', '2021-01-01'))",
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(
+            expr.clone().reduce(Some(&item)).unwrap(),
+            Expr::Null,
+            "{filter}"
+        );
+        assert!(!expr.matches(Some(&item)).unwrap(), "{filter}");
+    }
+}
+
+/// `filter` keeps exactly the items `matches` says true for, so a function cql2 can't evaluate is
+/// an error in both, rather than a skipped item in one.
+#[test]
+fn filter_fails_where_matches_fails() {
+    let item = json!({"properties": {"a": 1}});
+    let expr: Expr = "foo(a) = 1".parse().unwrap();
+    assert!(expr.clone().matches(Some(&item)).is_err());
+    assert!(expr.filter(std::slice::from_ref(&item)).is_err());
 }
 
 /// A record is admitted only when the predicate is TRUE of it: NULL does not pass.
@@ -570,7 +683,6 @@ fn a_temporal_literal_compares_the_same_on_either_side() {
 
 /// A comparison with NULL is NULL, which is not a match.
 #[test]
-#[ignore = "a JSON null property is left unreduced, so `matches` returns an error"]
 fn a_comparison_with_a_null_property_is_not_a_match() {
     let expr: Expr = "x = 1".parse().unwrap();
     let item = json!({"properties": {"x": null}});
