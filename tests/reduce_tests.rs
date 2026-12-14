@@ -609,3 +609,34 @@ fn a_long_chain_with_an_unknown_operand_is_left_as_written() {
     let expr: Expr = json.parse().unwrap();
     assert_eq!(expr.clone().reduce(None).unwrap(), expr);
 }
+
+/// `x IN (a, b)` folds as `x = a OR x = b`: a match decides it, a NULL without a match leaves it
+/// unknown, and a candidate `=` can't compare (`1 = '1'`) leaves it as written unless another
+/// candidate matches.
+#[test]
+fn in_folds_as_an_or_of_equalities() {
+    for (filter, expected) in [
+        ("1 IN (2, 3)", Expr::Bool(false)),
+        ("1 IN (NULL, 1)", Expr::Bool(true)),
+        ("1 IN (NULL, 2)", Expr::Null),
+        ("1 IN ('1', 1)", Expr::Bool(true)),
+        ("1 IN ('1', 2)", "1 IN ('1', 2)".parse().unwrap()),
+    ] {
+        let expr: Expr = filter.parse().unwrap();
+        assert_eq!(expr.reduce(None).unwrap(), expected, "{filter}");
+    }
+}
+
+/// A long list is compared against the left side without copying it once per candidate, which
+/// for these sizes took about 10 GB.
+#[test]
+fn a_large_left_side_with_many_candidates_reduces() {
+    let candidates: Vec<String> = (0..10_000).map(|i| format!("\"v{i}\"")).collect();
+    let json = format!(
+        r#"{{"op":"in","args":["{}",[{}]]}}"#,
+        "x".repeat(1_000_000),
+        candidates.join(",")
+    );
+    let expr: Expr = json.parse().unwrap();
+    assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(false));
+}
