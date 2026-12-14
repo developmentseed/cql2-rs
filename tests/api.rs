@@ -255,3 +255,25 @@ fn json_is_recognized_after_whitespace() {
         assert_eq!(expr, cql2::parse_json(json).unwrap());
     }
 }
+
+/// An error from a crate cql2 uses arrives as one of cql2's own kinds, holding the original
+/// error's message.
+#[test]
+fn errors_from_dependencies_are_cql2_kinds() {
+    let error = cql2::parse_json("{").unwrap_err();
+    assert!(matches!(error, Error::InvalidCql2Json(_)), "{error:?}");
+    assert!(
+        error.to_string().starts_with("invalid cql2-json: EOF"),
+        "{error}"
+    );
+
+    let error = DateRange::try_from(Expr::Timestamp {
+        timestamp: Box::new(Expr::Literal("not a timestamp".to_string())),
+    })
+    .unwrap_err();
+    assert!(matches!(error, Error::InvalidTimestamp(_)), "{error:?}");
+    assert!(
+        error.to_string().starts_with("invalid timestamp: "),
+        "{error}"
+    );
+}

@@ -216,3 +216,11 @@ def test_a_dict_holds_datetimes_and_dates() -> None:
     assert equals(datetime(2020, 1, 1)) == instant
     with pytest.raises(TypeError, match="not JSON serializable"):
         equals(object())
+
+
+def test_invalid_input_raises_parse_error() -> None:
+    assert issubclass(cql2.ParseError, ValueError)
+    with pytest.raises(cql2.ParseError):
+        cql2.Expr("a = = 1")
+    with pytest.raises(cql2.ParseError):
+        cql2.Expr({"op": "=", "args": 5})

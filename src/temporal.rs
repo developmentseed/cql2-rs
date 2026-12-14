@@ -21,10 +21,12 @@ fn parse_ts(s: &str) -> Result<Timestamp, Error> {
         _ => stripped,
     };
 
-    let timestamp = fromshort.parse().map_err(Error::ParseTimestamp)?;
+    let timestamp = fromshort.parse().map_err(Error::timestamp)?;
     // RFC 3339 ends a UTC offset at 23:59, and `jiff` reads one out to 25:59:59. An offset in
     // between would move the instant by a day or more, so it is refused, as `jiff` refuses 26:00.
-    let offset = Pieces::parse(&fromshort)?.to_numeric_offset();
+    let offset = Pieces::parse(&fromshort)
+        .map_err(Error::timestamp)?
+        .to_numeric_offset();
     if offset.is_some_and(|offset| i64::from(offset.seconds()).abs() >= DAY.as_secs()) {
         return Err(Error::TimestampOffsetOutOfRange(s.to_string()));
     }
@@ -109,7 +111,7 @@ impl TryFrom<Expr> for DateRange {
                 let start: Timestamp = parse_ts(&v)?;
                 Ok(DateRange { start, end: start })
             }
-            _ => Err(Error::ExprToDateRange(v)),
+            _ => Err(Error::ExprToDateRange(Box::new(v))),
         }
     }
 }

@@ -258,8 +258,8 @@ class Validator:
             bool: True if the expression is valid, False otherwise
         """
 
-class ParseError(Exception):
+class ParseError(ValueError):
     """An error raised when cql2 parsing fails."""
 
-class ValidationError(Exception):
+class ValidationError(ValueError):
     """An error raised when cql2 json-schema validation fails."""

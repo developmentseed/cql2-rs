@@ -642,7 +642,6 @@ dependencies = [
  "geojson 1.0.0",
  "geozero",
  "jiff",
- "json_dotpath",
  "jsonschema",
  "lazy_static",
  "like",
@@ -1444,18 +1443,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "json_dotpath"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbdcfef3cf5591f0cef62da413ae795e3d1f5a00936ccec0b2071499a32efd1a"
-dependencies = [
- "serde",
- "serde_derive",
- "serde_json",
- "thiserror 1.0.69",
 ]
 
 [[package]]

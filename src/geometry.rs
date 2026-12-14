@@ -57,7 +57,9 @@ impl Geometry {
                     _ => (CoordDimensions::xy(), ""),
                 };
                 let json = geojson.to_string();
-                let wkt = geozero::geojson::GeoJson(&json).to_wkt_ndim(dims)?;
+                let wkt = geozero::geojson::GeoJson(&json)
+                    .to_wkt_ndim(dims)
+                    .map_err(Error::geometry)?;
                 Ok(tag_dimensions(&wkt, marker))
             }
         }
@@ -147,10 +149,11 @@ fn has_measure(wkt: &str) -> bool {
 fn wkt_to_geojson(wkt: &str) -> Result<geojson::Geometry, Error> {
     let mut out: Vec<u8> = Vec::new();
     let mut writer = GeoJsonWriter::with_dims(&mut out, CoordDimensions::xyz());
-    Wkt(wkt).process_geom(&mut writer)?;
-    let json = String::from_utf8(out)
-        .map_err(|e| geozero::error::GeozeroError::Geometry(e.to_string()))?;
-    Ok(serde_json::from_str(&json)?)
+    Wkt(wkt)
+        .process_geom(&mut writer)
+        .map_err(Error::geometry)?;
+    let json = String::from_utf8(out).map_err(Error::geometry)?;
+    serde_json::from_str(&json).map_err(Error::geometry)
 }
 
 // `&String` rather than `&str`: serde's `serialize_with` is handed a reference to the field.

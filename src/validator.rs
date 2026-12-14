@@ -12,7 +12,8 @@ impl Validator {
     /// Instantiate Validator instance loading schema.
     pub fn new() -> Result<Self, Error> {
         let schema_str = include_str!("cql2.json");
-        let schema_json: Value = serde_json::from_str(schema_str)?;
+        let schema_json: Value =
+            serde_json::from_str(schema_str).expect("the embedded schema is valid JSON");
         let validator =
             jsonschema::validator_for(&schema_json).expect("Could not construct schema validator.");
         Ok(Validator { validator })

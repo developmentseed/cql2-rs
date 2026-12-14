@@ -12,15 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Upgraded `geo` to 0.34. `geo` 0.33 pins `earcut = "=0.4.5"`, so a crate that also needs a newer `earcut` (for example `mlt-core` 0.23+) could not be built with cql2. (`Cargo.toml`, `Cargo.lock`)
 - **Breaking:** `Validator::apply` returns `jsonschema::Evaluation` instead of `jsonschema::output::Output`, which jsonschema removed. (`src/validator.rs`)
 - **Breaking:** `Validator::validate` and `Validator::iter_errors` return jsonschema 0.61 error types. (`src/validator.rs`)
-- **Breaking:** `Geometry::GeoJSON` and `Error::GeoJSON` use geojson 1.0. (`Cargo.toml`)
-- **Breaking:** `Error::Geozero` uses geozero 0.15. (`Cargo.toml`)
+- **Breaking:** `Geometry::GeoJSON` uses geojson 1.0. (`Cargo.toml`)
 - **Breaking:** `ToSqlAst::to_sql_ast` returns a sqlparser 0.64 expression. (`src/sql.rs`)
-- **Breaking:** `DateRange` and `Error::ParseTimestamp` use jiff 1.x. (`Cargo.toml`)
+- **Breaking:** `DateRange` uses jiff 1.x. (`Cargo.toml`)
+- **Breaking:** Errors from the crates cql2 uses are cql2's own kinds, holding the original error's message: `InvalidGeometry`, `InvalidTimestamp`, `InvalidPattern`, `InvalidCql2Json` and `WriteJson` replace `GeoJSON`, `Geozero`, `ParseTimestamp`, `Like`, `SerdeJson` and `JsonDotpath`, and a cql2-text parse error is `InvalidCql2Text` instead of `Pest`. (`src/error.rs`)
+- **Breaking:** `parse_json` returns `cql2::Error`. (`src/lib.rs`)
+- **Breaking:** `Error::ExprToF64`, `ExprToBool`, `ExprToGeom` and `ExprToDateRange` hold a `Box<Expr>`, which keeps `Error` small. (`src/error.rs`)
 - **Breaking:** Against an item, a property the item doesn't have is NULL, as CQL2 specifies, so `missing = 1` doesn't match instead of giving an error. Without an item, `reduce` leaves properties as they are. (`src/expr.rs`)
 - **Breaking:** A property is looked up under the item's `properties` first, then at the top level, so `type = 'park'` reads the feature's property, not its GeoJSON `type`. (`src/expr.rs`)
 - **Breaking:** In a property name, a dot steps into a nested object or, with a number, an array; `<`, `>` and backslashes have no special meaning. (`src/expr.rs`)
 - **Breaking:** A property whose value is JSON null is NULL, and so is an interval with a NULL end. (`src/expr.rs`)
 - **Breaking:** `filter` returns an error when `matches` would, instead of skipping the item. (`src/expr.rs`)
+- Python: `ParseError` and `ValidationError` are subclasses of `ValueError`, and invalid cql2-text or cql2-json raises `ParseError`. (`python/src/lib.rs`, `cql2.pyi`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
 - Python's `Expr.validate()` and JavaScript's `validate()` compile the schema once instead of on every call. (`python/src/lib.rs`, `wasm/src/lib.rs`)
 
@@ -48,7 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A mistake inside parentheses in cql2-text fails at once. Inside 22 levels it took 9 seconds, twice as long for each level more. (`src/cql2.pest`)
 - Python `Expr(dict)` and JavaScript `new Expr(object)` read the filter as JSON text, so one nested too deep is an error instead of a crash. (`python/src/lib.rs`, `wasm/src/lib.rs`)
 - `reduce` leaves a long `+`, `-`, `*`, `/` or `%` chain with an unknown operand as written, instead of crashing from 1,000 operands. (`src/expr.rs`)
-- A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273))
+- A timestamp with a UTC offset of 24 hours or more, which `jiff` reads and RFC 3339 does not, is left as written and fails validation instead of being rewritten as UTC; `TIMESTAMP('2020-01-01T00:00:00+25:00')` became `2019-12-30T23:00:00Z`. A `=` or `<` comparison against one in `reduce` is the new `Error::TimestampOffsetOutOfRange`, and a temporal relation leaves the operation unreduced, as for `+26:00` ([#273](https://github.com/developmentseed/cql2-rs/issues/273)). (`src/temporal.rs`, `src/error.rs`)
 
 ### Other
 
