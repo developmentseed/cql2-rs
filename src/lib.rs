@@ -48,7 +48,7 @@ pub use parser::parse_text;
 pub use sql::ToSqlAst;
 use std::{fs, path::Path};
 pub use temporal::{temporal_op, DateRange};
-pub use validator::Validator;
+pub use validator::{ValidationIssue, Validator};
 
 /// Parses a cql2-json string into a CQL2 expression.
 ///

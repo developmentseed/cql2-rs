@@ -100,8 +100,8 @@ fn the_validator_reports_each_error() {
     let validator = Validator::new().unwrap();
     let valid = json!({"op": "=", "args": [{"property": "a"}, 1]});
     let invalid = json!({"op": "=", "args": [{"property": "a"}]});
-    assert!(validator.apply(&valid).is_valid());
-    assert!(!validator.apply(&invalid).is_valid());
+    assert_eq!(validator.apply(&valid)["valid"], true);
+    assert_eq!(validator.apply(&invalid)["valid"], false);
     assert_eq!(validator.iter_errors(&valid).count(), 0);
     assert!(validator.iter_errors(&invalid).count() > 0);
 }
@@ -276,4 +276,23 @@ fn errors_from_dependencies_are_cql2_kinds() {
         error.to_string().starts_with("invalid timestamp: "),
         "{error}"
     );
+}
+
+/// `validate` answers no quickly however deep an invalid filter nests. A bare property isn't a
+/// condition, so `NOT` around one is invalid, and collecting the reasons took about six times
+/// longer for each `NOT`, running out of 8 GB at 8 levels.
+#[test]
+fn validate_answers_no_quickly() {
+    let mut value = json!({"property": "flag"});
+    for _ in 0..12 {
+        value = json!({"op": "not", "args": [value]});
+    }
+    let validator = Validator::new().unwrap();
+    assert!(matches!(validator.validate(&value), Err(Error::Validation)));
+
+    let issue = validator
+        .iter_errors(&json!({"op": "not", "args": [{"property": "flag"}]}))
+        .next()
+        .unwrap();
+    assert!(!issue.message.is_empty());
 }

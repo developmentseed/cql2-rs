@@ -10,8 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Upgraded dependencies. (`Cargo.toml`, `Cargo.lock`)
 - Upgraded `geo` to 0.34. `geo` 0.33 pins `earcut = "=0.4.5"`, so a crate that also needs a newer `earcut` (for example `mlt-core` 0.23+) could not be built with cql2. (`Cargo.toml`, `Cargo.lock`)
-- **Breaking:** `Validator::apply` returns `jsonschema::Evaluation` instead of `jsonschema::output::Output`, which jsonschema removed. (`src/validator.rs`)
-- **Breaking:** `Validator::validate` and `Validator::iter_errors` return jsonschema 0.61 error types. (`src/validator.rs`)
+- **Breaking:** `Validator::validate` returns `cql2::Error` and answers quickly: an invalid filter gives `Error::Validation` without details, where collecting them could take minutes and gigabytes for a short, deeply nested filter. (`src/validator.rs`, `src/error.rs`)
+- **Breaking:** `Validator::iter_errors` gives cql2's own `ValidationIssue` items, and `Validator::apply` gives JSON Schema's "list" output as a `serde_json::Value`. (`src/validator.rs`)
 - **Breaking:** `Geometry::GeoJSON` uses geojson 1.0. (`Cargo.toml`)
 - **Breaking:** `ToSqlAst::to_sql_ast` returns a sqlparser 0.64 expression. (`src/sql.rs`)
 - **Breaking:** `DateRange` uses jiff 1.x. (`Cargo.toml`)
@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Breaking:** In a property name, a dot steps into a nested object or, with a number, an array; `<`, `>` and backslashes have no special meaning. (`src/expr.rs`)
 - **Breaking:** A property whose value is JSON null is NULL, and so is an interval with a NULL end. (`src/expr.rs`)
 - **Breaking:** `filter` returns an error when `matches` would, instead of skipping the item. (`src/expr.rs`)
+- CLI: an invalid filter is reported quickly; `-v` and `-vv` still list the reasons, which can be slow for a deeply nested filter. (`cli/src/lib.rs`)
 - Python: `ParseError` and `ValidationError` are subclasses of `ValueError`, and invalid cql2-text or cql2-json raises `ParseError`. (`python/src/lib.rs`, `cql2.pyi`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
 - Python's `Expr.validate()` and JavaScript's `validate()` compile the schema once instead of on every call. (`python/src/lib.rs`, `wasm/src/lib.rs`)

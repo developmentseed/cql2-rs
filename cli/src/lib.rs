@@ -155,13 +155,24 @@ impl Cli {
         if !self.no_validate {
             let validator = Validator::new().unwrap();
             let value = serde_json::to_value(&expr).unwrap();
-            if let Err(error) = validator.validate(&value) {
+            if validator.validate(&value).is_err() {
+                // The reasons can take long to collect, so they are only asked for with `-v`.
+                let mut issues = validator.iter_errors(&value);
                 return Err(anyhow!(
                     "[ERROR] Invalid CQL2: {input}\n{}",
                     match self.verbose {
                         0 => "For more detailed validation information, use -v".to_string(),
-                        1 => format!("For more detailed validation information, use -vv\n{error}"),
-                        _ => format!("{error:#}"),
+                        1 => format!(
+                            "For more detailed validation information, use -vv\n{}",
+                            issues.next().map(|issue| issue.message).unwrap_or_default()
+                        ),
+                        _ => issues
+                            .map(|issue| match issue.instance_path.as_str() {
+                                "" => issue.message,
+                                path => format!("{path}: {}", issue.message),
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n"),
                     }
                 ));
             }

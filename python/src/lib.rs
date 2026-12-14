@@ -154,6 +154,7 @@ impl From<Error> for PyErr {
         match error {
             Error::Cql2(error) => match error {
                 InvalidCql2Text(..) | InvalidCql2Json(..) => ParseError::new_err(error.to_string()),
+                Validation => ValidationError::new_err(error.to_string()),
                 InvalidGeometry(..)
                 | InvalidTimestamp(..)
                 | InvalidPattern(..)

@@ -71,14 +71,11 @@ pub enum Error {
     #[error("could not write cql2-json: {0}")]
     WriteJson(String),
 
-    /// A validation error.
+    /// A value that doesn't follow the CQL2 JSON schema.
     ///
-    /// This holds a [serde_json::Value] that is the output from a
-    /// [jsonschema::ValidationError]. We can't hold the validation error itself
-    /// because it borrows from both the validated object and the validator's
-    /// data.
-    #[error("validation error")]
-    Validation(serde_json::Value),
+    /// [`crate::Validator::iter_errors`] says why.
+    #[error("the filter doesn't follow the CQL2 JSON schema")]
+    Validation,
 
     /// Error Converting Expr to f64
     #[error("Could not convert Expression to f64")]
