@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Breaking:** `ToSqlAst::to_sql_ast` returns a sqlparser 0.64 expression. (`src/sql.rs`)
 - **Breaking:** `DateRange` and `Error::ParseTimestamp` use jiff 1.x. (`Cargo.toml`)
 - A cql2-json geometry with a duplicate `coordinates` key, or a Point with a `geometries` member, is rejected. (`Cargo.toml`)
+- Python's `Expr.validate()` and JavaScript's `validate()` compile the schema once instead of on every call. (`python/src/lib.rs`, `wasm/src/lib.rs`)
 
 ### Added
 

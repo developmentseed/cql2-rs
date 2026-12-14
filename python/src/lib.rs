@@ -7,7 +7,7 @@ use pyo3::{
     types::PyDict,
 };
 use serde_json::Value;
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::OnceLock};
 
 create_exception!(cql2, ValidationError, PyException);
 create_exception!(cql2, ParseError, PyException);
@@ -93,7 +93,11 @@ impl Expr {
     }
 
     fn validate(&self) -> PyResult<()> {
-        Validator::new()?.validate(self)
+        // Compiling the embedded schema is the expensive part, so every call shares one validator.
+        static VALIDATOR: OnceLock<Validator> = OnceLock::new();
+        VALIDATOR
+            .get_or_init(|| Validator::new().expect("the embedded schema compiles"))
+            .validate(self)
     }
 
     fn matches(&self, item: Bound<'_, PyDict>) -> Result<bool> {

@@ -1,4 +1,5 @@
 use cql2::{ToDuckSQL, ToSqlAst};
+use std::sync::OnceLock;
 use wasm_bindgen::prelude::*;
 
 /// Parse CQL2 text format
@@ -40,7 +41,10 @@ impl CQL2Expression {
 
     /// Validate the CQL2 expression against the JSON schema
     pub fn validate(&self) -> Result<(), JsError> {
-        let validator = cql2::Validator::new()?;
+        // Compiling the embedded schema is the expensive part, so every call shares one validator.
+        static VALIDATOR: OnceLock<cql2::Validator> = OnceLock::new();
+        let validator =
+            VALIDATOR.get_or_init(|| cql2::Validator::new().expect("the embedded schema compiles"));
         let value = self.0.to_value()?;
         validator.validate(&value)?;
         Ok(())
