@@ -5,15 +5,9 @@ use sqlparser::ast::{
 };
 use std::ops::ControlFlow;
 
-/// Traits for generating SQL compatible with DataFusion and geodatafusion.
-pub trait ToDataFusionSQL {
-    /// Convert Expression to SQL for DataFusion and geodatafusion.
-    fn to_datafusion_sql(&self) -> Result<String, Error>;
-}
-
-impl ToDataFusionSQL for Expr {
-    /// Converts this expression to DataFusion-compatible SQL.
-    fn to_datafusion_sql(&self) -> Result<String, Error> {
+impl Expr {
+    /// Converts this expression to SQL for DataFusion and geodatafusion.
+    pub fn to_datafusion_sql(&self) -> Result<String, Error> {
         let mut ast = self.to_sql_ast()?;
         let mut rewrite_error = None;
 
@@ -25,11 +19,10 @@ impl ToDataFusionSQL for Expr {
             ControlFlow::<()>::Continue(())
         });
 
-        if let Some(err) = rewrite_error {
-            return Err(err);
+        match rewrite_error {
+            Some(err) => Err(err),
+            None => Ok(ast.to_string()),
         }
-
-        Ok(ast.to_string())
     }
 }
 
