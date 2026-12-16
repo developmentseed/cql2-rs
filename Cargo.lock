@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "cql2"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "assert-json-diff",
  "criterion",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "cql2-cli"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -671,7 +671,7 @@ dependencies = [
 
 [[package]]
 name = "cql2-python"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "clap",
  "cql2",
@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "cql2-wasm"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "cql2",
  "js-sys",
@@ -2387,9 +2387,9 @@ dependencies = [
 
 [[package]]
 name = "rstest"
-version = "0.29.1"
+version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddccc32d6bd1be19116efd2c550447d9bfc8f1751afa298ca10b97cf843dbcc7"
+checksum = "b376e512f30a7686a8dbc6aeaace99b3ade1c26c1c63473473a817ade226dafc"
 dependencies = [
  "futures-timer",
  "futures-util",
@@ -2398,9 +2398,9 @@ dependencies = [
 
 [[package]]
 name = "rstest_macros"
-version = "0.29.1"
+version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25018259fbc1cbcb0d01b5b3bc2296c1bbe2e20d0e72efe81dde11e860b7e3b4"
+checksum = "88512dbfb5b73a0dfa38aef7bc73b5657035fce477b923faf12d332dd83051ea"
 dependencies = [
  "cfg-if",
  "glob",
@@ -2410,7 +2410,7 @@ dependencies = [
  "regex",
  "relative-path",
  "rustc_version",
- "syn 3.0.10",
+ "syn 2.0.117",
  "unicode-ident",
 ]
 
