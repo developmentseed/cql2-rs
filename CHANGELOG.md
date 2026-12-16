@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- A property named like `_id`, or with no name, is written in quotes in cql2-text, so `parse_text` reads it back; before, `_id` and an empty name were written bare. (`src/expr.rs`)
 - `to_sql` writes `ACCENTI` as `unaccent`, which needs PostgreSQL's `unaccent` extension, instead of DuckDB's `strip_accents`. For DuckDB, use `to_ducksql`. (`src/sql.rs`)
 - `A_OVERLAPS` is written as `&&` instead of `@@`, which PostgreSQL refuses for arrays ([#249](https://github.com/developmentseed/cql2-rs/issues/249)). In PostgreSQL, array functions still fail when the column's type isn't the literal's, such as a `bigint[]` column and `(1, 2)`. (`src/sql.rs`)
 - Infinity and NaN are cast to `DOUBLE PRECISION` instead of `DOUBLE`, a type PostgreSQL doesn't have. (`src/sql.rs`)

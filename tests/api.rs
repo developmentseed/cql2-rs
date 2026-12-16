@@ -255,3 +255,18 @@ fn json_is_recognized_after_whitespace() {
         assert_eq!(expr, cql2::parse_json(json).unwrap());
     }
 }
+
+/// A name that needs quotes in cql2-text is written in double quotes, with a quote inside doubled,
+/// and reads back as the same name. A name starting with `_` and an empty name are among them:
+/// this parser reads no bare name that does not start with a letter.
+#[test]
+fn quoted_names_read_back() {
+    for name in ["a b", "a\"b", "été", "1a", "true", "Not", "_id", ""] {
+        let expr = Expr::Property {
+            property: name.to_string(),
+        };
+        let text = expr.to_text().unwrap();
+        assert!(text.starts_with('"'), "{name}: {text}");
+        assert_eq!(text.parse::<Expr>().unwrap(), expr, "{name}: {text}");
+    }
+}
