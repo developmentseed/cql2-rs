@@ -551,7 +551,7 @@ impl Expr {
                     .pointer(&format!("/properties{pointer}"))
                     .or_else(|| j.pointer(&pointer))
                 {
-                    Some(value) => Expr::try_from(value.clone()),
+                    Some(value) => Expr::deserialize(value).map_err(Error::from),
                     None => Ok(Expr::Null),
                 }
             }
