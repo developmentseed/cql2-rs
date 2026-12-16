@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `LIKE` writes its escape as `E'\\'`, which PostgreSQL also reads correctly with `standard_conforming_strings` off. (`src/sql.rs`)
 - An array function with an operand that can't be an array, such as `a_contains(id = 1 OR tags, tags2)`, is an error in `to_sql` and `to_ducksql`. It was written without parentheses, so it changed the conditions around it. (`src/sql.rs`, `src/error.rs`)
 - `reduce` and `matches` evaluate the values in an `IN` list and compare them as `=` does, so `"date" IN (DATE('2021-04-16'))` can match. `1 IN ('1')` is no longer false but left unreduced, like `1 = '1'`. (`src/expr.rs`)
+- `reduce` and `matches` compare the values in an `IN` list without copying the left side for each one, which let a 1 MB filter with 10,000 values run out of 8 GB of memory. (`src/expr.rs`)
 - `reduce` evaluates the elements of a list: `(1 + 2)` becomes `(3)`. (`src/expr.rs`)
 - `to_ducksql` writes `div` as `trunc(a / b)`, because DuckDB has no `div` function. (`src/duckdb.rs`)
 - A NUL character in a name or a text value is an error in `to_sql` and `to_ducksql`, instead of SQL that PostgreSQL refuses. (`src/sql.rs`, `src/error.rs`)

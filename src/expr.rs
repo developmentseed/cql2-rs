@@ -413,6 +413,40 @@ impl TryFrom<Expr> for HashSet<String> {
     }
 }
 
+/// Folds a comparison between two known operands, or gives `None` for kinds it can't compare.
+///
+/// A bare literal beside a date or timestamp takes its neighbour's kind, so
+/// `ts = DATE('2020-01-02')` asks whether the two name the same day.
+fn compare(left: &Expr, right: &Expr, op: &str) -> Result<Option<Expr>, Error> {
+    let as_kind_of = |literal: &str, neighbour: &Expr| {
+        let literal = Box::new(Expr::Literal(literal.to_string()));
+        match neighbour {
+            Expr::Date { .. } => Expr::Date { date: literal },
+            _ => Expr::Timestamp { timestamp: literal },
+        }
+    };
+    match (left, right) {
+        (Expr::Date { .. } | Expr::Timestamp { .. }, Expr::Literal(v)) => {
+            compare(left, &as_kind_of(v, left), op)
+        }
+        (Expr::Literal(v), Expr::Date { .. } | Expr::Timestamp { .. }) => {
+            compare(&as_kind_of(v, right), right, op)
+        }
+        (
+            Expr::Date { .. } | Expr::Timestamp { .. },
+            Expr::Date { .. } | Expr::Timestamp { .. },
+        ) => {
+            let left = crate::temporal::DateRange::try_from(left.clone())?;
+            let right = crate::temporal::DateRange::try_from(right.clone())?;
+            cmp_op(left, right, op).map(Some)
+        }
+        _ if std::mem::discriminant(left) == std::mem::discriminant(right) => {
+            cmp_op(left, right, op).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
 fn cmp_op<T: PartialEq + PartialOrd>(left: T, right: T, op: &str) -> Result<Expr, Error> {
     let out = match op {
         "=" => left == right,
@@ -762,14 +796,17 @@ impl Expr {
                         return Ok(Expr::Operation { op, args });
                     }
 
+                    if EQOPS.contains(&op.as_str()) || CMPOPS.contains(&op.as_str()) {
+                        return Ok(
+                            compare(&left, &right, &op)?.unwrap_or(Expr::Operation { op, args })
+                        );
+                    }
+
                     let is_temporal_relation = TEMPORALOPS.contains(&op.as_str());
                     let is_spatial_relation = SPATIALOPS.contains(&op.as_str());
-                    let is_comparison =
-                        EQOPS.contains(&op.as_str()) || CMPOPS.contains(&op.as_str());
 
-                    // A bare literal beside a temporal operand is read as temporal too. For a
-                    // comparison it takes its neighbour's kind, so `ts = DATE('2020-01-02')` asks
-                    // whether the two name the same day. The interval relations instead read the
+                    // A bare literal beside a temporal operand is read as temporal too, as
+                    // `compare` reads it for a comparison. The interval relations instead read the
                     // literal on its own terms: widening an instant to a whole day would change
                     // which intervals it meets, and the SQL backend cannot widen a column at all.
                     match (&left, &right) {
@@ -807,14 +844,6 @@ impl Expr {
                             Ok(reduced) => Ok(reduced),
                             Err(_) => Ok(Expr::Operation { op, args }),
                         }
-                    } else if matches!(left, Expr::Date { .. } | Expr::Timestamp { .. })
-                        && matches!(right, Expr::Date { .. } | Expr::Timestamp { .. })
-                        && is_comparison
-                    {
-                        // convert both operands to DateRange and compare using PartialOrd/PartialEq
-                        let l_dr = crate::temporal::DateRange::try_from(left)?;
-                        let r_dr = crate::temporal::DateRange::try_from(right)?;
-                        cmp_op(l_dr, r_dr, &op)
                     // Operands normally have to be the same kind to fold. A spatial predicate is
                     // the exception: a geometry and a bounding box are both regions, and comparing
                     // one against the other is the ordinary case.
@@ -826,9 +855,6 @@ impl Expr {
                                 .unwrap_or_else(|_| Expr::Operation { op, args }))
                         } else if ARITHOPS.contains(&op.as_str()) {
                             Ok(arith_op(left, right, &op)
-                                .unwrap_or_else(|_| Expr::Operation { op, args }))
-                        } else if is_comparison {
-                            Ok(cmp_op(left, right, &op)
                                 .unwrap_or_else(|_| Expr::Operation { op, args }))
                         } else if ARRAYOPS.contains(&op.as_str()) {
                             Ok(array_op(left, right, &op)
@@ -842,30 +868,34 @@ impl Expr {
                             Ok(Expr::Operation { op, args })
                         }
                     } else if let (true, Expr::Array(candidates)) = (op == "in", &right) {
-                        // `x IN (a, b)` is `x = a OR x = b`, so it is reduced as that: each
-                        // candidate is evaluated and compared by `=`'s own rule, and a NULL among
-                        // them follows the same three-valued logic. If that doesn't decide the
-                        // answer, the `IN` stays as it was written.
-                        let equalities = candidates
-                            .iter()
-                            .map(|candidate| {
-                                Box::new(Expr::Operation {
-                                    op: "=".to_string(),
-                                    args: vec![Box::new(left.clone()), candidate.clone()],
-                                })
-                            })
-                            .collect();
-                        Ok(
-                            match (Expr::Operation {
-                                op: "or".to_string(),
-                                args: equalities,
-                            })
-                            .reduce(j)?
-                            {
-                                decided @ (Expr::Bool(_) | Expr::Null) => decided,
-                                _ => Expr::Operation { op, args },
-                            },
-                        )
+                        // `x IN (a, b)` is `x = a OR x = b`, and folds as that OR would: each
+                        // candidate is compared by `=`'s rule, a match decides the answer and ends
+                        // the scan, and without one a NULL candidate leaves it unknown. A candidate
+                        // `=` can't compare leaves the `IN` as it was written. Each comparison
+                        // borrows the left side, so a long list never copies it.
+                        let (mut matched, mut unknown, mut undecided) = (false, false, false);
+                        for candidate in candidates {
+                            match candidate.as_ref() {
+                                Expr::Null => unknown = true,
+                                candidate => match compare(&left, candidate, "=")? {
+                                    Some(Expr::Bool(true)) => {
+                                        matched = true;
+                                        break;
+                                    }
+                                    Some(_) => {}
+                                    None => undecided = true,
+                                },
+                            }
+                        }
+                        Ok(if matched {
+                            Expr::Bool(true)
+                        } else if undecided {
+                            Expr::Operation { op, args }
+                        } else if unknown {
+                            Expr::Null
+                        } else {
+                            Expr::Bool(false)
+                        })
                     } else {
                         Ok(Expr::Operation { op, args })
                     }
