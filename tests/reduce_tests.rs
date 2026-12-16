@@ -267,6 +267,21 @@ fn in_with_a_null_candidate() {
     assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(false));
 }
 
+/// A match ends the scan, as it does in `x = a OR x = b`, so a later candidate that
+/// can't be compared is never looked at.
+#[test]
+fn in_stops_at_the_first_match() {
+    let expr: Expr = "DATE('2020-01-01') in (DATE('2020-01-01'), DATE('not a date'))"
+        .parse()
+        .unwrap();
+    assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(true));
+    // Without a match, the bad candidate is reached and reported.
+    let expr: Expr = "DATE('2020-01-02') in (DATE('2020-01-01'), DATE('not a date'))"
+        .parse()
+        .unwrap();
+    assert!(expr.reduce(None).is_err());
+}
+
 /// `reduce` must not constant-fold `IS NULL` when there is no data context,
 /// because the value of the operand is unknown.
 #[test]

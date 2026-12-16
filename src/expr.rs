@@ -869,16 +869,19 @@ impl Expr {
                         }
                     } else if let (true, Expr::Array(candidates)) = (op == "in", &right) {
                         // `x IN (a, b)` is `x = a OR x = b`, and folds as that OR would: each
-                        // candidate is compared by `=`'s rule, a match decides the answer, and
-                        // without one a NULL candidate leaves it unknown. A candidate `=` can't
-                        // compare leaves the `IN` as it was written. Each comparison borrows the
-                        // left side, so a long list never copies it.
+                        // candidate is compared by `=`'s rule, a match decides the answer and ends
+                        // the scan, and without one a NULL candidate leaves it unknown. A candidate
+                        // `=` can't compare leaves the `IN` as it was written. Each comparison
+                        // borrows the left side, so a long list never copies it.
                         let (mut matched, mut unknown, mut undecided) = (false, false, false);
                         for candidate in candidates {
                             match candidate.as_ref() {
                                 Expr::Null => unknown = true,
                                 candidate => match compare(&left, candidate, "=")? {
-                                    Some(Expr::Bool(true)) => matched = true,
+                                    Some(Expr::Bool(true)) => {
+                                        matched = true;
+                                        break;
+                                    }
                                     Some(_) => {}
                                     None => undecided = true,
                                 },
