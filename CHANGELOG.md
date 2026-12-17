@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/developmentseed/cql2-rs/compare/cql2-v0.6.1...cql2-v0.6.2) - 2026-12-17
+
+### Fixed
+
+- fix duckdb test runner to make sure it gets the correct path ([#289](https://github.com/developmentseed/cql2-rs/pull/289))
+- *(temporal)* refuse a UTC offset of 24 hours or more ([#286](https://github.com/developmentseed/cql2-rs/pull/286))
+
+### Other
+
+- Read a missing property as NULL against an item, and look in properties first ([#307](https://github.com/developmentseed/cql2-rs/pull/307))
+- Reduce IN without copying the left side for each value ([#305](https://github.com/developmentseed/cql2-rs/pull/305))
+- Compile the schema once in Python's and JavaScript's validate ([#306](https://github.com/developmentseed/cql2-rs/pull/306))
+- *(deps)* bump the production-dependencies group across 1 directory with 6 updates ([#304](https://github.com/developmentseed/cql2-rs/pull/304))
+- *(deps)* bump the github-actions group across 1 directory with 2 updates ([#302](https://github.com/developmentseed/cql2-rs/pull/302))
+- Test our SQL in PostGIS, and fix what it found ([#300](https://github.com/developmentseed/cql2-rs/pull/300))
+- *(deps)* bump the uv group across 1 directory with 6 updates ([#301](https://github.com/developmentseed/cql2-rs/pull/301))
+- *(deps)* bump mkdocs-material ([#298](https://github.com/developmentseed/cql2-rs/pull/298))
+- *(deps)* bump idna ([#297](https://github.com/developmentseed/cql2-rs/pull/297))
+- *(deps-dev)* bump pytest ([#296](https://github.com/developmentseed/cql2-rs/pull/296))
+- Add OGC sample data, CLI and edge case tests ([#295](https://github.com/developmentseed/cql2-rs/pull/295))
+- Upgrade geo to 0.34 ([#294](https://github.com/developmentseed/cql2-rs/pull/294))
+- *(deps)* bump the github-actions group with 2 updates ([#292](https://github.com/developmentseed/cql2-rs/pull/292))
+- *(deps)* bump the production-dependencies group across 1 directory with 10 updates ([#293](https://github.com/developmentseed/cql2-rs/pull/293))
+- Add tests and benchmarks ([#290](https://github.com/developmentseed/cql2-rs/pull/290))
+- Upgrade dependencies ([#281](https://github.com/developmentseed/cql2-rs/pull/281))
+- *(deps)* bump Swatinem/rust-cache ([#287](https://github.com/developmentseed/cql2-rs/pull/287))
+- *(deps)* bump the production-dependencies group with 8 updates ([#288](https://github.com/developmentseed/cql2-rs/pull/288))
+- *(deps)* bump the production-dependencies group with 10 updates ([#284](https://github.com/developmentseed/cql2-rs/pull/284))
+
 ### Changed
 
 - Upgraded dependencies. (`Cargo.toml`, `Cargo.lock`)
