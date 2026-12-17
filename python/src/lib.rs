@@ -9,8 +9,8 @@ use pyo3::{
 use serde_json::Value;
 use std::{path::PathBuf, sync::OnceLock};
 
-create_exception!(cql2, ValidationError, PyException);
-create_exception!(cql2, ParseError, PyException);
+create_exception!(cql2, ValidationError, PyValueError);
+create_exception!(cql2, ParseError, PyValueError);
 
 /// Crate-specific error enum.
 #[allow(clippy::large_enum_variant)]
@@ -87,7 +87,7 @@ impl Expr {
                 .import("json")?
                 .call_method("dumps", (&cql2,), Some(&options))?
                 .extract()?;
-            let expr = ::cql2::parse_json(&json).map_err(::cql2::Error::from)?;
+            let expr = ::cql2::parse_json(&json)?;
             Ok(Expr(expr))
         }
     }
@@ -153,7 +153,11 @@ impl From<Error> for PyErr {
         use ::cql2::Error::*;
         match error {
             Error::Cql2(error) => match error {
-                InvalidCql2Text(..)
+                InvalidCql2Text(..) | InvalidCql2Json(..) => ParseError::new_err(error.to_string()),
+                Validation => ValidationError::new_err(error.to_string()),
+                InvalidGeometry(..)
+                | InvalidTimestamp(..)
+                | InvalidPattern(..)
                 | InvalidNumberOfArguments { .. }
                 | MissingArgument(..)
                 | NestingTooDeep(..)

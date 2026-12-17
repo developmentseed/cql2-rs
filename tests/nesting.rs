@@ -6,7 +6,7 @@ use cql2::{Error, Expr, MAX_NESTING};
 fn is_too_deep(result: Result<Expr, Error>) -> bool {
     match result {
         Err(Error::NestingTooDeep(limit)) => limit == MAX_NESTING,
-        Err(Error::SerdeJson(err)) => err.to_string().contains("nests deeper than 64 levels"),
+        Err(Error::InvalidCql2Json(err)) => err.to_string().contains("nests deeper than 64 levels"),
         _ => false,
     }
 }

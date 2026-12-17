@@ -6,16 +6,11 @@ use thiserror::Error;
 /// Variants are added as new failure modes are found. Matching exhaustively on this enum would
 /// make every such addition a breaking change, so it is marked non-exhaustive.
 #[derive(Debug, Error)]
-#[allow(clippy::large_enum_variant)]
 #[non_exhaustive]
 pub enum Error {
-    /// [geojson::Error]
-    #[error(transparent)]
-    GeoJSON(#[from] geojson::Error),
-
-    /// [geozero::error::GeozeroError]
-    #[error(transparent)]
-    Geozero(#[from] geozero::error::GeozeroError),
+    /// A geometry that can't be read or converted.
+    #[error("invalid geometry: {0}")]
+    InvalidGeometry(String),
 
     /// Invalid CQL2 text
     #[error("invalid cql2-text: {0}")]
@@ -54,9 +49,9 @@ pub enum Error {
     #[error(transparent)]
     ParseInt(#[from] std::num::ParseIntError),
 
-    /// [jiff::Error]
-    #[error(transparent)]
-    ParseTimestamp(#[from] jiff::Error),
+    /// A date or timestamp that can't be read.
+    #[error("invalid timestamp: {0}")]
+    InvalidTimestamp(String),
 
     /// A timestamp whose UTC offset is a day or more.
     ///
@@ -65,38 +60,38 @@ pub enum Error {
     #[error("{0} has a UTC offset of 24 hours or more")]
     TimestampOffsetOutOfRange(String),
 
-    /// [pest::error::Error]
-    #[error(transparent)]
-    Pest(#[from] Box<pest::error::Error<crate::parser::Rule>>),
+    /// Input that isn't valid cql2-json, or an item value that can't be read as an expression.
+    #[error("invalid cql2-json: {0}")]
+    InvalidCql2Json(String),
 
-    /// [serde_json::Error]
-    #[error(transparent)]
-    SerdeJson(#[from] serde_json::Error),
-
-    /// A validation error.
+    /// An expression that cql2 could not write as cql2-json.
     ///
-    /// This holds a [serde_json::Value] that is the output from a
-    /// [jsonschema::ValidationError]. We can't hold the validation error itself
-    /// because it borrows from both the validated object and the validator's
-    /// data.
-    #[error("validation error")]
-    Validation(serde_json::Value),
+    /// An expression cql2 read can always be written, so this comes from an expression built by hand,
+    /// or from a bug in cql2.
+    #[error("could not write cql2-json: {0}")]
+    WriteJson(String),
+
+    /// A value that doesn't follow the CQL2 JSON schema.
+    ///
+    /// [`crate::Validator::iter_errors`] says why.
+    #[error("the filter doesn't follow the CQL2 JSON schema")]
+    Validation,
 
     /// Error Converting Expr to f64
     #[error("Could not convert Expression to f64")]
-    ExprToF64(Expr),
+    ExprToF64(Box<Expr>),
 
     /// Error Converting Expr to bool
     #[error("Could not convert Expression to bool")]
-    ExprToBool(Expr),
+    ExprToBool(Box<Expr>),
 
     /// Error Converting Expr to geometry
     #[error("Could not convert Expression to Geometry")]
-    ExprToGeom(Expr),
+    ExprToGeom(Box<Expr>),
 
     /// Error Converting Expr to DateRange
     #[error("Could not convert Expression to DateRange")]
-    ExprToDateRange(Expr),
+    ExprToDateRange(Box<Expr>),
 
     /// Operator not implemented.
     #[error("Operator {0} is not implemented for this type.")]
@@ -157,11 +152,31 @@ pub enum Error {
     #[error("a name or text value holds a NUL character, which SQL can't hold")]
     NulCharacter,
 
-    /// [json_dotpath::Error]
-    #[error(transparent)]
-    JsonDotpath(#[from] json_dotpath::Error),
+    /// A `LIKE` pattern that can't be read.
+    #[error("invalid LIKE pattern: {0}")]
+    InvalidPattern(String),
+}
 
-    /// [like::InvalidPatternError]
-    #[error(transparent)]
-    Like(#[from] like::InvalidPatternError),
+// Each kind keeps another crate's error as its message only, so the crate's type stays out of
+// cql2's API. These name the kind at each `map_err`.
+impl Error {
+    pub(crate) fn geometry(error: impl std::fmt::Display) -> Error {
+        Error::InvalidGeometry(error.to_string())
+    }
+
+    pub(crate) fn timestamp(error: impl std::fmt::Display) -> Error {
+        Error::InvalidTimestamp(error.to_string())
+    }
+
+    pub(crate) fn pattern(error: impl std::fmt::Display) -> Error {
+        Error::InvalidPattern(error.to_string())
+    }
+
+    pub(crate) fn cql2_json(error: impl std::fmt::Display) -> Error {
+        Error::InvalidCql2Json(error.to_string())
+    }
+
+    pub(crate) fn write_json(error: impl std::fmt::Display) -> Error {
+        Error::WriteJson(error.to_string())
+    }
 }

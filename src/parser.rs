@@ -17,7 +17,8 @@ pub fn parse_text(s: &str) -> Result<Expr, Error> {
     check_parentheses(s)?;
     // `ExprRoot` is anchored between `SOI` and `EOI`, so input the grammar cannot consume in full
     // is a parse error rather than a silently truncated expression.
-    let mut pairs = CQL2Parser::parse(Rule::ExprRoot, s).map_err(Box::new)?;
+    let mut pairs =
+        CQL2Parser::parse(Rule::ExprRoot, s).map_err(|e| Error::InvalidCql2Text(e.to_string()))?;
     let expr = pairs
         .next()
         .ok_or_else(|| Error::InvalidCql2Text(s.to_string()))?;

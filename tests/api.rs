@@ -100,8 +100,8 @@ fn the_validator_reports_each_error() {
     let validator = Validator::new().unwrap();
     let valid = json!({"op": "=", "args": [{"property": "a"}, 1]});
     let invalid = json!({"op": "=", "args": [{"property": "a"}]});
-    assert!(validator.apply(&valid).is_valid());
-    assert!(!validator.apply(&invalid).is_valid());
+    assert_eq!(validator.apply(&valid)["valid"], true);
+    assert_eq!(validator.apply(&invalid)["valid"], false);
     assert_eq!(validator.iter_errors(&valid).count(), 0);
     assert!(validator.iter_errors(&invalid).count() > 0);
 }
@@ -254,4 +254,45 @@ fn json_is_recognized_after_whitespace() {
         let expr: Expr = format!("{whitespace}{json}").parse().unwrap();
         assert_eq!(expr, cql2::parse_json(json).unwrap());
     }
+}
+
+/// An error from a crate cql2 uses arrives as one of cql2's own kinds, holding the original
+/// error's message.
+#[test]
+fn errors_from_dependencies_are_cql2_kinds() {
+    let error = cql2::parse_json("{").unwrap_err();
+    assert!(matches!(error, Error::InvalidCql2Json(_)), "{error:?}");
+    assert!(
+        error.to_string().starts_with("invalid cql2-json: EOF"),
+        "{error}"
+    );
+
+    let error = DateRange::try_from(Expr::Timestamp {
+        timestamp: Box::new(Expr::Literal("not a timestamp".to_string())),
+    })
+    .unwrap_err();
+    assert!(matches!(error, Error::InvalidTimestamp(_)), "{error:?}");
+    assert!(
+        error.to_string().starts_with("invalid timestamp: "),
+        "{error}"
+    );
+}
+
+/// `validate` answers no quickly however deep an invalid filter nests. A bare property isn't a
+/// condition, so `NOT` around one is invalid, and collecting the reasons took about six times
+/// longer for each `NOT`, running out of 8 GB at 8 levels.
+#[test]
+fn validate_answers_no_quickly() {
+    let mut value = json!({"property": "flag"});
+    for _ in 0..12 {
+        value = json!({"op": "not", "args": [value]});
+    }
+    let validator = Validator::new().unwrap();
+    assert!(matches!(validator.validate(&value), Err(Error::Validation)));
+
+    let issue = validator
+        .iter_errors(&json!({"op": "not", "args": [{"property": "flag"}]}))
+        .next()
+        .unwrap();
+    assert!(!issue.message.is_empty());
 }

@@ -328,13 +328,13 @@ impl<'de> Deserialize<'de> for Expr {
 impl TryFrom<Value> for Expr {
     type Error = Error;
     fn try_from(v: Value) -> Result<Expr, Error> {
-        serde_json::from_value(v).map_err(Error::from)
+        serde_json::from_value(v).map_err(Error::cql2_json)
     }
 }
 impl TryFrom<Expr> for Value {
     type Error = Error;
     fn try_from(v: Expr) -> Result<Value, Error> {
-        serde_json::to_value(v).map_err(Error::from)
+        serde_json::to_value(v).map_err(Error::write_json)
     }
 }
 impl TryFrom<Expr> for f64 {
@@ -343,7 +343,7 @@ impl TryFrom<Expr> for f64 {
         match v {
             Expr::Float(v) => Ok(v),
             Expr::Literal(v) => f64::from_str(&v).map_err(Error::from),
-            _ => Err(Error::ExprToF64(v)),
+            _ => Err(Error::ExprToF64(Box::new(v))),
         }
     }
 }
@@ -354,7 +354,7 @@ impl TryFrom<&Expr> for bool {
         match v {
             Expr::Bool(v) => Ok(*v),
             Expr::Literal(v) => bool::from_str(v).map_err(Error::from),
-            _ => Err(Error::ExprToBool(v.clone())),
+            _ => Err(Error::ExprToBool(Box::new(v.clone()))),
         }
     }
 }
@@ -366,7 +366,7 @@ impl TryFrom<Expr> for String {
             Expr::Literal(v) => Ok(v),
             Expr::Bool(v) => Ok(v.to_string()),
             Expr::Float(v) => Ok(v.to_string()),
-            _ => Err(Error::ExprToBool(v)),
+            _ => Err(Error::ExprToBool(Box::new(v))),
         }
     }
 }
@@ -375,14 +375,13 @@ impl TryFrom<Expr> for GGeom {
     type Error = Error;
     fn try_from(v: Expr) -> Result<GGeom, Error> {
         match v {
-            Expr::Geometry(ref g) => {
-                GGeom::try_from_wkt_str(&g.to_wkt()?).map_err(|_| Error::ExprToGeom(v.clone()))
-            }
+            Expr::Geometry(ref g) => GGeom::try_from_wkt_str(&g.to_wkt()?)
+                .map_err(|_| Error::ExprToGeom(Box::new(v.clone()))),
             Expr::BBox { ref bbox } => {
                 let [minx, miny, maxx, maxy] = match bbox.as_slice() {
                     [minx, miny, maxx, maxy] => [minx, miny, maxx, maxy],
                     [minx, miny, _minz, maxx, maxy, _maxz] => [minx, miny, maxx, maxy],
-                    _ => return Err(Error::ExprToGeom(v.clone())),
+                    _ => return Err(Error::ExprToGeom(Box::new(v.clone()))),
                 };
                 let minx: f64 = minx.as_ref().clone().try_into()?;
                 let miny: f64 = miny.as_ref().clone().try_into()?;
@@ -391,7 +390,7 @@ impl TryFrom<Expr> for GGeom {
                 let rec = Rect::new(coord! {x:minx, y:miny}, coord! {x:maxx,y:maxy});
                 Ok(rec.into())
             }
-            _ => Err(Error::ExprToGeom(v)),
+            _ => Err(Error::ExprToGeom(Box::new(v))),
         }
     }
 }
@@ -407,7 +406,7 @@ impl TryFrom<Expr> for HashSet<String> {
                 }
                 Ok(h)
             }
-            _ => Err(Error::ExprToGeom(v)),
+            _ => Err(Error::ExprToGeom(Box::new(v))),
         }
     }
 }
@@ -585,7 +584,7 @@ impl Expr {
                     .pointer(&format!("/properties{pointer}"))
                     .or_else(|| j.pointer(&pointer))
                 {
-                    Some(value) => Expr::deserialize(value).map_err(Error::from),
+                    Some(value) => Expr::deserialize(value).map_err(Error::cql2_json),
                     None => Ok(Expr::Null),
                 }
             }
@@ -879,7 +878,8 @@ impl Expr {
                         } else if op == "like" {
                             let l: String = left.try_into()?;
                             let r: String = right.try_into()?;
-                            let m: bool = Like::<true>::like(l.as_str(), r.as_str())?;
+                            let m: bool = Like::<true>::like(l.as_str(), r.as_str())
+                                .map_err(Error::pattern)?;
                             Ok(Expr::Bool(m))
                         } else {
                             Ok(Expr::Operation { op, args })
@@ -1134,7 +1134,7 @@ impl Expr {
     /// let s = expr.to_json().unwrap();
     /// ```
     pub fn to_json(&self) -> Result<String, Error> {
-        serde_json::to_string(&self).map_err(Error::from)
+        serde_json::to_string(&self).map_err(Error::write_json)
     }
 
     /// Converts this expression to a pretty JSON string.
@@ -1148,7 +1148,7 @@ impl Expr {
     /// let s = expr.to_json_pretty().unwrap();
     /// ```
     pub fn to_json_pretty(&self) -> Result<String, Error> {
-        serde_json::to_string_pretty(&self).map_err(Error::from)
+        serde_json::to_string_pretty(&self).map_err(Error::write_json)
     }
 
     /// Converts this expression to a [serde_json::Value].
@@ -1162,7 +1162,7 @@ impl Expr {
     /// let value = expr.to_value().unwrap();
     /// ```
     pub fn to_value(&self) -> Result<Value, Error> {
-        serde_json::to_value(self).map_err(Error::from)
+        serde_json::to_value(self).map_err(Error::write_json)
     }
 
     /// Returns true if this expression is valid CQL2.
@@ -1203,7 +1203,7 @@ impl FromStr for Expr {
 
     fn from_str(s: &str) -> Result<Expr, Error> {
         if s.trim_start().starts_with('{') {
-            crate::parse_json(s).map_err(Error::from)
+            crate::parse_json(s)
         } else {
             crate::parse_text(s)
         }

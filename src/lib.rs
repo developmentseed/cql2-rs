@@ -48,7 +48,7 @@ pub use parser::parse_text;
 pub use sql::ToSqlAst;
 use std::{fs, path::Path};
 pub use temporal::{temporal_op, DateRange};
-pub use validator::Validator;
+pub use validator::{ValidationIssue, Validator};
 
 /// Parses a cql2-json string into a CQL2 expression.
 ///
@@ -58,9 +58,9 @@ pub use validator::Validator;
 /// let s = include_str!("../examples/json/example01.json");
 /// let expr = cql2::parse_json(s);
 /// ```
-pub fn parse_json(s: &str) -> Result<Expr, serde_json::Error> {
+pub fn parse_json(s: &str) -> Result<Expr, Error> {
     // Normalization happens in `Expr`'s `Deserialize` impl, so every serde entry point agrees.
-    serde_json::from_str(s)
+    serde_json::from_str(s).map_err(Error::cql2_json)
 }
 
 /// Reads a file and returns its contents as a CQL2 expression;
