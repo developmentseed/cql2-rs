@@ -1,6 +1,5 @@
 use crate::{geometry::spatial_op, precedence, temporal::temporal_op, Error, Geometry, Validator};
 use geo_types::{coord, Geometry as GGeom, Rect};
-use json_dotpath::DotPaths;
 use like::Like;
 use pg_escape::quote_identifier;
 use serde::{Deserialize, Serialize};
@@ -538,7 +537,11 @@ fn is_unknown(expr: &Expr) -> bool {
 }
 
 impl Expr {
-    /// Update this expression with values from the `properties` attribute of a JSON object
+    /// Update this expression with values from a JSON object, looked up under its `properties`
+    /// first and then among its own members.
+    ///
+    /// A name the item doesn't have is NULL, as CQL2 reads an unset property. Without an item,
+    /// properties stay in place.
     ///
     ///  # Examples
     ///
@@ -560,21 +563,30 @@ impl Expr {
     /// assert_eq!(reduced, toexpr);
     ///
     /// let fromexpr: Expr = Expr::from_str("(bork=1) and (bork=1) and (bork=1 and true)").unwrap();
-    /// let reduced = fromexpr.reduce(Some(&item)).unwrap();
+    /// let reduced = fromexpr.clone().reduce(None).unwrap();
     /// let toexpr: Expr = Expr::from_str("bork=1").unwrap();
     /// assert_eq!(reduced, toexpr);
+    /// assert_eq!(fromexpr.reduce(Some(&item)).unwrap(), Expr::Null);
     ///
     /// ```
     pub fn reduce(self, j: Option<&Value>) -> Result<Expr, Error> {
         match self {
             Expr::Property { ref property } => {
                 let Some(j) = j else { return Ok(self) };
-                if let Some(value) = j.dot_get::<Value>(property)? {
-                    Expr::try_from(value)
-                } else if let Some(value) = j.dot_get::<Value>(&format!("properties.{property}"))? {
-                    Expr::try_from(value)
-                } else {
-                    Ok(self)
+                // A name is looked up under `properties` first, so `type` is a feature's property
+                // rather than its GeoJSON type, and each dot steps into an object or, by number,
+                // an array. A name the item doesn't have is NULL, as CQL2 reads an unset property,
+                // and so is a JSON null.
+                let pointer: String = property
+                    .split('.')
+                    .map(|step| format!("/{}", step.replace('~', "~0").replace('/', "~1")))
+                    .collect();
+                match j
+                    .pointer(&format!("/properties{pointer}"))
+                    .or_else(|| j.pointer(&pointer))
+                {
+                    Some(value) => Expr::deserialize(value).map_err(Error::from),
+                    None => Ok(Expr::Null),
                 }
             }
             Expr::Interval { ref interval } => {
@@ -587,6 +599,11 @@ impl Expr {
                 };
                 let start = lo.as_ref().clone().reduce(j)?;
                 let end = hi.as_ref().clone().reduce(j)?;
+                // An interval with an unknown end is unknown, so a temporal predicate over it is
+                // NULL, as CQL2 says of a NULL operand. An open end is `..`, not NULL.
+                if matches!(start, Expr::Null) || matches!(end, Expr::Null) {
+                    return Ok(Expr::Null);
+                }
                 Ok(Expr::Interval {
                     interval: vec![Box::new(start), Box::new(end)],
                 })
@@ -974,8 +991,7 @@ impl Expr {
     {
         let mut filtered = Vec::new();
         for item in items {
-            let e = self.clone().reduce(Some(item))?;
-            if e.is_true() {
+            if self.clone().matches(Some(item))? {
                 filtered.push(item)
             }
         }
