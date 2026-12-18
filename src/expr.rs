@@ -1,7 +1,6 @@
 use crate::{geometry::spatial_op, precedence, temporal::temporal_op, Error, Geometry, Validator};
 use geo_types::{coord, Geometry as GGeom, Rect};
 use like::Like;
-use pg_escape::quote_identifier;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashSet, fmt::Debug, ops::Add, str::FromStr, sync::OnceLock};
@@ -178,8 +177,8 @@ const GRAMMAR_RESERVED: &[&str] = &["true", "false", "null", "not"];
 
 /// Renders a name as a cql2-text identifier, quoting it only where the grammar requires.
 ///
-/// [`quote_identifier`] applies PostgreSQL's rules, which quote any name that is not lowercase, and
-/// every SQL keyword besides. A cql2-text identifier is case-sensitive and admits `_`, `.` and `:`,
+/// A quoted name is written as in the grammar's `IdentifierQuoted`: in double quotes, with a quote
+/// inside doubled. A cql2-text identifier is case-sensitive and admits `_`, `.` and `:`,
 /// so names like `t_metBy`, `Foo` and `landsat:scene_id` are written bare. This is what both a
 /// property and a function name are rendered with, so one name has one spelling wherever it appears.
 fn identifier(name: &str) -> String {
@@ -192,7 +191,7 @@ fn identifier(name: &str) -> String {
     if is_bare {
         name.to_string()
     } else {
-        quote_identifier(name).to_string()
+        format!("\"{}\"", name.replace('"', "\"\""))
     }
 }
 
