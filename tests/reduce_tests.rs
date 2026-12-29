@@ -767,3 +767,62 @@ fn a_large_left_side_with_many_candidates_reduces() {
     let expr: Expr = json.parse().unwrap();
     assert_eq!(expr.reduce(None).unwrap(), Expr::Bool(false));
 }
+
+/// `x BETWEEN a AND b` is `x >= a AND x <= b`, for dates and timestamps too.
+#[test]
+fn between_agrees_with_its_two_comparisons() {
+    let item = json!({"properties": {
+        "datetime": "2024-06-15T12:00:00Z", "day": "2024-06-15", "cloud": 10, "name": "m"
+    }});
+    let year = (
+        "TIMESTAMP('2024-01-01T00:00:00Z')",
+        "TIMESTAMP('2024-12-31T00:00:00Z')",
+    );
+    for (value, (low, high), expected) in [
+        ("datetime", year, true),
+        ("TIMESTAMP('2024-06-15T12:00:00Z')", year, true),
+        (
+            "datetime",
+            ("DATE('2024-06-01')", "DATE('2024-06-30')"),
+            true,
+        ),
+        ("day", ("DATE('2024-06-01')", "DATE('2024-06-30')"), true),
+        ("DATE('2024-06-15')", year, true),
+        (
+            "datetime",
+            ("TIMESTAMP('2024-07-01T00:00:00Z')", year.1),
+            false,
+        ),
+        (
+            "datetime",
+            (year.0, "TIMESTAMP('2024-06-01T00:00:00Z')"),
+            false,
+        ),
+        ("day", ("DATE('2024-07-01')", "DATE('2024-07-31')"), false),
+        ("cloud", ("5", "10"), true),
+        ("cloud", ("11", "20"), false),
+        ("name", ("'a'", "'z'"), true),
+    ] {
+        let between: Expr = format!("{value} BETWEEN {low} AND {high}").parse().unwrap();
+        let comparisons: Expr = format!("{value} >= {low} AND {value} <= {high}")
+            .parse()
+            .unwrap();
+        assert_eq!(
+            comparisons.matches(Some(&item)).unwrap(),
+            expected,
+            "{between:?}"
+        );
+        assert_eq!(
+            between.clone().matches(Some(&item)).unwrap(),
+            expected,
+            "{between:?}"
+        );
+    }
+}
+
+/// A bound of a kind `>=` can't compare leaves the `BETWEEN` as it was written.
+#[test]
+fn between_keeps_bounds_it_cannot_compare() {
+    let expr: Expr = "2 BETWEEN '1' AND '3'".parse().unwrap();
+    assert_eq!(expr.clone().reduce(None).unwrap(), expr);
+}
