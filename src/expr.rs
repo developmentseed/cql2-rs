@@ -769,7 +769,17 @@ impl Expr {
                         // range check; leave the predicate in place.
                         Ok(Expr::Operation { op, args })
                     } else {
-                        Ok(Expr::Bool(args[0] >= args[1] && args[0] <= args[2]))
+                        // `x BETWEEN a AND b` is `x >= a AND x <= b`, so both bounds are compared
+                        // by the rule of those operators. A bound they can't compare leaves the
+                        // predicate as it was written.
+                        let low = compare(&args[0], &args[1], ">=")?;
+                        let high = compare(&args[0], &args[2], "<=")?;
+                        match (low, high) {
+                            (Some(Expr::Bool(low)), Some(Expr::Bool(high))) => {
+                                Ok(Expr::Bool(low && high))
+                            }
+                            _ => Ok(Expr::Operation { op, args }),
+                        }
                     }
                 } else if CHAINED_ARITHOPS.contains(&op.as_str()) && args.len() > 2 {
                     // Both renderings chain these, so the evaluator has to read the chain the same
